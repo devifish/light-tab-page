@@ -1,6 +1,6 @@
 import { defineStore } from "pinia"
 import useSettingStore from "./setting"
-import { getBrowserTopSites, getFavicon } from "@/plugins/extension"
+import { getBrowserTopSites } from "@/plugins/extension"
 import { SortData, TopSiteItem, TopSites } from "@/types"
 import { verifyImageUrl } from "@/utils/img"
 import { isEmpty } from "@/utils/common"
@@ -39,13 +39,13 @@ export default defineStore("top-site", {
      */
     async syncBrowserTopSites() {
       const now = Date.now()
-      const customTopSites = this.topSites.filter(item => item?.custom)
       const list = await getBrowserTopSites()
+      if (list === null) return
 
       // 并行校验图标是否有效
       const topSites = await Promise.all(
         list.map<Promise<TopSiteItem>>(async item => {
-          const icon = item.favicon || getFavicon(item.url)
+          const icon = item.favicon ?? ""
           const verify = await verifyImageUrl(icon)
 
           return {
@@ -59,6 +59,7 @@ export default defineStore("top-site", {
       )
 
       console.log("load browser top-sites:", `${Date.now() - now}ms`)
+      const customTopSites = this.topSites.filter(item => item?.custom)
       this.topSites = customTopSites.concat(topSites)
       this.lastUpdateTime = now
     },

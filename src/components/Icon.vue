@@ -1,30 +1,20 @@
 <template>
-  <div class="icon-warp">
-    <div
-      class="icon-content"
-      :style="{
-        width: sizePixel,
-        height: sizePixel
-      }"
+  <span class="relative block">
+    <span
+      class="absolute inset-0 z-1 m-auto"
+      :style="{ width: sizePixel, height: sizePixel, fontSize: sizePixel }"
     >
-      <p
-        v-if="props.textIcon || !props.src"
-        class="text-icon"
-        :style="{
-          fontSize: sizePixel
-        }"
-      >
-        {{ getFontIcon() }}
-      </p>
-      <img v-else class="img-icon" :src="props.src" alt="logo" draggable="false" />
-    </div>
+      <span v-if="props.textIcon || !props.src" class="block select-none text-center leading-none">
+        {{ fontIcon }}
+      </span>
+      <img v-else class="block h-full w-full" :src="props.src" alt="" draggable="false" />
+    </span>
 
     <slot />
-  </div>
+  </span>
 </template>
 
-<script lang="ts" setup>
-import { isEmpty } from "@/utils/common"
+<script lang="ts" setup vapor>
 import { toPixel } from "@/utils/format"
 import { computed } from "vue"
 
@@ -41,39 +31,5 @@ const props = withDefaults(defineProps<IconProps>(), {
 })
 
 const sizePixel = computed(() => toPixel(props.size))
-
-function getFontIcon() {
-  if (isEmpty(props.title)) return "无"
-
-  const firstChar = props.title!.trim().charAt(0)
-  return firstChar.toUpperCase()
-}
+const fontIcon = computed(() => props.title?.trim().charAt(0).toUpperCase() || "无")
 </script>
-
-<style lang="less">
-.icon-warp {
-  position: relative;
-
-  .icon-content {
-    width: 32px;
-    height: 32px;
-
-    position: absolute;
-    inset: 0;
-    margin: auto;
-    z-index: 1;
-
-    .text-icon {
-      text-align: center;
-      font-size: 32px;
-      line-height: 0.9;
-      user-select: none;
-    }
-
-    .img-icon {
-      height: 100%;
-      width: 100%;
-    }
-  }
-}
-</style>

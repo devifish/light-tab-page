@@ -1,82 +1,60 @@
 <template>
-  <div class="other-setting">
-    <setting-item :lable="t('other.lang')" horizontal>
-      <a-select v-model:value="lang" style="width: 100px">
-        <a-select-option v-for="(value, key) in languages" :value="key" :key="key">
-          {{ value }}
-        </a-select-option>
-      </a-select>
-    </setting-item>
+  <SettingItem :label="t('other.lang')" horizontal>
+    <select v-model="lang" class="field" :aria-label="t('other.lang')">
+      <option value="auto">{{ t("common.auto") }}</option>
+      <option v-for="locale in availableLocales" :key="locale" :value="locale">
+        {{ t("lang", {}, { locale }) }}
+      </option>
+    </select>
+  </SettingItem>
 
-    <setting-item :lable="t('other.backup.text')">
-      <div class="backup-btn-warp">
-        <a-button @click="exportBackupFile">
-          <template #icon>
-            <DownloadOutlined />
-          </template>
-
-          {{ t("other.backup.export") }}
-        </a-button>
-        <a-upload
-          accept="application/json"
-          :show-upload-list="false"
-          :customRequest="importBackupFile"
-        >
-          <a-button>
-            <template #icon>
-              <UploadOutlined />
-            </template>
-
-            {{ t("other.backup.import") }}
-          </a-button>
-        </a-upload>
-      </div>
-    </setting-item>
-  </div>
+  <SettingItem :label="t('other.backup.text')">
+    <div class="flex gap-12px">
+      <button class="btn flex-1" @click="settingStore.exportSetting()">
+        <i class="i-ant-design-download-outlined" />
+        {{ t("other.backup.export") }}
+      </button>
+      <button class="btn flex-1" @click="backupFile?.click()">
+        <i class="i-ant-design-upload-outlined" />
+        {{ t("other.backup.import") }}
+      </button>
+      <input
+        ref="backupFile"
+        type="file"
+        accept="application/json"
+        hidden
+        @change="importBackupFile"
+      />
+    </div>
+  </SettingItem>
 </template>
 
-<script lang="ts" setup>
-import SettingItem from "@/components/SettingItem.vue"
-import { useSettingStore } from "@/store"
-import { computed, ref } from "vue"
-import { useI18n } from "vue-i18n"
-import { UploadOutlined, DownloadOutlined } from "@ant-design/icons-vue"
+<script lang="ts" setup vapor>
+import { ref } from "vue"
 import { storeToRefs } from "pinia"
+import { useSettingStore } from "@/store"
+import { useI18n } from "@/plugins/i18n"
+import SettingItem from "@/components/SettingItem.vue"
 
 const { t, availableLocales } = useI18n()
 const settingStore = useSettingStore()
 const { lang } = storeToRefs(settingStore)
-const languages = ref<Record<string, any>>({
-  auto: computed(() => t("common.auto")),
-  ...Object.fromEntries(availableLocales.map(item => [item, t("lang", item, { locale: item })]))
-})
+const backupFile = ref<HTMLInputElement>()
 
-async function importBackupFile(e) {
+/**
+ * 读取本地配置，导入成功后重新加载设置
+ */
+async function importBackupFile(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (!file) return
+
+  input.value = ""
   try {
-    const file: File = e.file
     await settingStore.importSetting(file)
-  } catch (e) {
-    console.log(e)
+    location.reload()
+  } catch (error) {
+    console.error(error)
   }
-
-  // 导入成功刷新页面
-  location.reload()
-}
-
-function exportBackupFile() {
-  settingStore.exportSetting()
 }
 </script>
-
-<style lang="less">
-.other-setting {
-  .backup-btn-warp {
-    display: flex;
-    justify-content: space-around;
-
-    button {
-      width: 156px;
-    }
-  }
-}
-</style>

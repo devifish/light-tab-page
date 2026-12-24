@@ -1,4 +1,4 @@
-import { defineManifestV3 } from "./script/build-manifest"
+import { defineManifestV3 } from "./script/build-manifest.ts"
 
 export default defineManifestV3({
   manifest_version: 3,
@@ -6,7 +6,7 @@ export default defineManifestV3({
   description: "__MSG_description__",
   version: process.env.npm_package_version!,
   default_locale: "zh_CN",
-  minimum_chrome_version: "88.0.0",
+  minimum_chrome_version: "111",
   permissions: ["favicon"],
   optional_permissions: ["topSites"],
   host_permissions: [

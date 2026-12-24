@@ -1,83 +1,52 @@
 <template>
-  <div class="color-radio-warp">
-    <div
+  <div class="flex flex-wrap gap-10px py-2px">
+    <button
       v-for="item of props.colors"
-      :class="['color-item', { active: equalsIgnoreCase(props.value, item) }]"
       :key="item"
-      :style="{
-        backgroundColor: item,
-        borderRadius: `${props.radius}`
-      }"
-      @click="onSelectColor(item)"
+      type="button"
+      class="color-item flex-center"
+      :aria-label="formatPaletteColor(item)"
+      :aria-pressed="equalsIgnoreCase(value, item)"
+      :style="{ backgroundColor: formatPaletteColor(item), borderRadius: props.radius }"
+      @click="value = item"
     >
       <transition name="scale">
-        <check-outlined v-if="equalsIgnoreCase(props.value, item)" class="select-icon" />
+        <i v-if="equalsIgnoreCase(value, item)" class="i-ant-design-check-outlined" />
       </transition>
-    </div>
+    </button>
   </div>
 </template>
 
-<script lang="ts" setup>
+<script lang="ts" setup vapor>
 import { equalsIgnoreCase } from "@/utils/common"
-import { CheckOutlined } from "@ant-design/icons-vue"
+import { formatPaletteColor } from "@/utils/format"
 
 interface ColorRadioProps {
   colors: string[]
   radius?: string
-  value?: string
-}
-
-interface ColorRadioEmits {
-  (e: "update:value", color: string): void
 }
 
 const props = withDefaults(defineProps<ColorRadioProps>(), {
-  radius: "4px"
+  radius: "50%"
 })
-
-const emits = defineEmits<ColorRadioEmits>()
-
-function onSelectColor(color: string) {
-  emits("update:value", color)
-}
+const value = defineModel<string>("value", { required: true })
 </script>
 
-<style lang="less">
-.color-radio-warp {
-  display: flex;
-  column-gap: 8px;
+<style>
+.color-item {
+  box-sizing: border-box;
+  height: 26px;
+  width: 26px;
+  padding: 0;
+  border: 2px solid var(--surface-color);
+  color: var(--on-primary, white);
+  box-shadow: 0 0 0 1px var(--border-color);
+  cursor: pointer;
+  transition: box-shadow 0.2s ease;
+}
 
-  .color-item {
-    height: 28px;
-    width: 28px;
-    border: #f5f5f5 2px solid;
-    cursor: pointer;
-    transition: border-color 0.3s ease;
-
-    &:hover {
-      border-color: var(--primary-color);
-    }
-
-    &.active {
-      border-color: var(--primary-color);
-    }
-
-    .select-icon {
-      width: 100%;
-      height: 100%;
-      color: #fff;
-      justify-content: center;
-
-      &.scale-enter-active,
-      &.scale-leave-active {
-        transition: transform 0.3s ease;
-      }
-
-      &.scale-enter-from,
-      &.scale-leave-to {
-        transform: scale(0);
-      }
-    }
-  }
+.color-item:hover,
+.color-item[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px var(--setting-accent);
 }
 </style>

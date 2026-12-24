@@ -1,101 +1,135 @@
 <template>
   <main
-    class="main-wrap"
+    class="home relative isolate"
     :class="{
-      'search-center': state.align === AlignType.searchCenter,
-      'overall-center': state.align === AlignType.overallCenter
+      'search-center': setting.layout.align === AlignType.searchCenter,
+      'overall-center': setting.layout.align === AlignType.overallCenter,
+      'home-gradient': !hasWallpaper
     }"
   >
-    <search class="search" :value="state.searchText" />
+    <div class="search">
+      <Search />
+    </div>
 
-    <transition name="fade">
-      <top-site v-if="state.enableTopSite" />
-    </transition>
+    <div v-if="setting.topSite.enable" class="top-site-wrap" :style="gridStyle">
+      <TopSite />
+    </div>
+
+    <button
+      class="settings-trigger icon-btn fixed"
+      :aria-label="t('common.settings')"
+      :title="t('common.settings')"
+      aria-haspopup="dialog"
+      @click="settingVisible = true"
+    >
+      <i class="i-ant-design-setting-outlined" aria-hidden="true"></i>
+    </button>
+    <Setting v-if="settingVisible" v-model:show="settingVisible" />
+
+    <div v-if="hasWallpaper" class="wallpaper fixed inset-0 overflow-hidden">
+      <Wallpaper />
+    </div>
   </main>
-
-  <!-- 设置 -->
-  <div class="setting-wrap">
-    <a-button type="text" @click="state.settingVisible = true">
-      <setting-outlined style="font-size: 18px" />
-    </a-button>
-  </div>
-
-  <!-- 壁纸 -->
-  <div class="wallpaper-wrap">
-    <suspense>
-      <wallpaper v-if="state.enableWallpaper" />
-    </suspense>
-  </div>
-
-  <a-drawer v-model:open="state.settingVisible" :width="400" :closable="false" destroy-on-close>
-    <setting />
-  </a-drawer>
 </template>
 
-<script lang="ts" setup>
-import { computed, reactive } from "vue"
-import { SettingOutlined } from "@ant-design/icons-vue"
+<script lang="ts" setup vapor>
+import { computed, ref } from "vue"
 import { useSettingStore } from "@/store"
+import { useI18n } from "@/plugins/i18n"
 import { AlignType, BackgroundType } from "@/types/setting"
+import { toPixel } from "@/utils/format"
+import Setting from "@/views/setting/Index.vue"
 import Search from "./Search.vue"
 import TopSite from "./TopSite.vue"
 import Wallpaper from "./Wallpaper.vue"
-import Setting from "@/views/setting/Index.vue"
-import { useRoute } from "vue-router"
 
-const route = useRoute()
-const settingStore = useSettingStore()
-const state = reactive({
-  searchText: computed(() => route.params.text as string),
-  settingVisible: false,
-  align: computed(() => settingStore.layout.align),
-  enableTopSite: computed(() => settingStore.topSite.enable),
-  enableWallpaper: computed(() => settingStore.background.type !== BackgroundType.None)
+const { t } = useI18n()
+const setting = useSettingStore()
+const settingVisible = ref(false)
+
+// 按壁纸类型切换背景，避免图片加载期间先绘制渐变
+const hasWallpaper = computed(() => setting.background.type !== BackgroundType.None)
+
+// 按配置固定导航网格尺寸，避免同步网站时搜索框跳动
+const gridStyle = computed(() => {
+  const { col, row, gap, boardSize } = setting.topSite
+  return {
+    "--columns": col,
+    "--rows": row,
+    "--gap": toPixel(gap),
+    "--board-size": toPixel(boardSize)
+  }
 })
 </script>
 
-<style lang="less">
-.main-wrap {
-  height: 100%;
-  width: 100%;
-
-  &.search-center {
-    display: grid;
-    grid-template-rows: 1fr 1fr;
-    justify-items: center;
-    align-items: center;
-
-    .search {
-      align-self: end;
-    }
-  }
-
-  &.overall-center {
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    row-gap: 42px;
-  }
+<style>
+.home {
+  min-height: 100%;
+  padding-inline: clamp(16px, 4vw, 48px);
+  row-gap: 36px;
 }
 
-.setting-wrap {
-  position: fixed;
-  top: 32px;
-  right: 32px;
-  z-index: 10;
-
-  .ant-btn {
-    transition: none;
-  }
+.home-gradient {
+  background: radial-gradient(
+    ellipse 64% 56% at 50% 36%,
+    color-mix(in srgb, var(--primary-color) 5%, transparent),
+    transparent
+  );
 }
 
-.wallpaper-wrap {
-  position: fixed;
-  width: 100%;
-  height: 100%;
+.search-center {
+  display: grid;
+  grid-template-rows: minmax(max-content, 50vh) auto;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  justify-items: center;
+  padding-bottom: 32px;
+}
 
-  top: 0;
-  z-index: -10;
+.search-center .search {
+  align-self: end;
+  padding-top: 64px;
+}
+
+.overall-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding-block: 72px;
+}
+
+.search {
+  width: min(680px, 100%);
+}
+
+.top-site-wrap {
+  --cell-size: 100px;
+  --row-height: max(108px, var(--board-size) + 36px);
+  width: min(100%, (var(--cell-size) + var(--gap)) * var(--columns) - var(--gap));
+  min-height: calc((var(--row-height) + var(--gap)) * var(--rows) - var(--gap));
+}
+
+.home .settings-trigger {
+  top: 24px;
+  right: 24px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+}
+
+.settings-trigger i {
+  width: 20px;
+  height: 20px;
+  transition: transform 0.25s;
+}
+
+.settings-trigger:hover i {
+  transform: rotate(40deg);
+}
+
+.wallpaper {
+  z-index: -1;
+  pointer-events: none;
 }
 </style>

@@ -1,217 +1,244 @@
 <template>
-  <a-list class="search-list">
-    <a-list-item v-for="item of searchEngines" :key="item.id">
-      <a-list-item-meta :description="item.description">
-        <template #title>
-          <span>
-            {{ item.name }}
-            <template v-if="defaultEngineKeys.includes(item.id)">(内置)</template>
-          </span>
-          <a-tag v-if="search.currentEngine === item.id" color="processing"> 使用中 </a-tag>
-          <a-tag v-else-if="search.useSearchEngines.includes(item.id)" color="success">
-            已添加
-          </a-tag>
-        </template>
-        <template #avatar>
-          <img :src="item.icon" />
-        </template>
-      </a-list-item-meta>
-
-      <template #actions>
-        <a-button
-          v-if="!search.useSearchEngines.includes(item.id)"
-          type="link"
-          size="small"
-          @click="addUseSearchEngines(item.id)"
-        >
-          添加
-        </a-button>
-        <a-button
-          v-else
-          type="link"
-          size="small"
-          :disabled="search.currentEngine === item.id"
-          @click="removeUseSearchEngines(item.id)"
-        >
-          移出
-        </a-button>
-        <a-button
-          v-if="!defaultEngineKeys.includes(item.id)"
-          type="link"
-          size="small"
-          :disabled="search.currentEngine === item.id"
-          @click="searchStore.deleteSearchEngine(item.id)"
-        >
-          删除
-        </a-button>
-      </template>
-    </a-list-item>
-
-    <template #loadMore>
-      <div v-if="addEngineState.show" class="add-engine-layout">
-        <a-form :model="addEngineState" layout="vertical">
-          <a-form-item label="搜索引擎名称" v-bind="validateInfos.name">
-            <a-input v-model:value="addEngineState.name" placeholder="名称" />
-          </a-form-item>
-          <a-form-item label="图标URL" name="icon" v-bind="validateInfos.icon">
-            <a-input v-model:value="addEngineState.icon" placeholder="图标URL" />
-          </a-form-item>
-          <a-form-item label="描述" name="description">
-            <a-input v-model:value="addEngineState.description" placeholder="描述" />
-          </a-form-item>
-          <a-form-item
-            label="地址URL (用 {searchText} 代替搜索词)"
-            name="url"
-            v-bind="validateInfos.url"
-          >
-            <a-textarea v-model:value="addEngineState.url" placeholder="地址URL" :rows="3" />
-          </a-form-item>
-        </a-form>
-        <div class="btn-list">
-          <a-button type="primary" @click="addSearchEngine"> 保存 </a-button>
-          <a-button @click="addEngineState.show = false"> 取消 </a-button>
-        </div>
-      </div>
-      <div
-        v-else
-        :style="{ textAlign: 'center', marginTop: '12px', height: '32px', lineHeight: '32px' }"
+  <Modal v-model:show="show" :title="t('search.manage')" :width="600">
+    <ul class="engine-list">
+      <li
+        v-for="item in searchEngines"
+        :key="item.id"
+        class="flex items-center gap-12px rounded-12px"
+        :class="{ current: search.currentEngine === item.id }"
       >
-        <a-button type="text" @click="addEngineState.show = true">
-          <template #icon>
-            <plus-outlined />
-          </template>
-          创建
-        </a-button>
-      </div>
+        <div class="engine-logo flex-center shrink-0">
+          <img :src="item.icon" alt="" class="w-80% h-28px object-contain" />
+        </div>
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center gap-10px">
+            <strong class="truncate" :title="item.name">{{ item.name }}</strong>
+            <span
+              v-if="search.currentEngine === item.id"
+              class="engine-current flex shrink-0 items-center gap-4px text-12px"
+            >
+              <i class="i-ant-design-check-circle-filled" />
+              {{ t("search.using") }}
+            </span>
+            <span v-else-if="!defaultEngineKeys.includes(item.id)" class="tag shrink-0">
+              {{ t("search.custom") }}
+            </span>
+          </div>
+          <div class="mt-3px truncate text-13px text-muted" :title="item.description || item.baseUrl">
+            {{ item.description || item.baseUrl }}
+          </div>
+        </div>
+
+        <button
+          v-if="!defaultEngineKeys.includes(item.id)"
+          class="icon-btn text-danger"
+          :title="t('search.delete', [item.name])"
+          :aria-label="t('search.delete', [item.name])"
+          :disabled="search.currentEngine === item.id"
+          @click="deleteSearchEngine(item.id)"
+        >
+          <i class="i-ant-design-delete-outlined" />
+        </button>
+        <input
+          v-model="search.useSearchEngines"
+          type="checkbox"
+          class="switch"
+          :value="item.id"
+          :disabled="search.currentEngine === item.id"
+          :aria-label="t('search.enable', [item.name])"
+        />
+      </li>
+    </ul>
+
+    <template #action>
+      <button class="btn primary" @click="addEngineState.show = true">
+        <i class="i-ant-design-plus-outlined" />
+        {{ t("search.add") }}
+      </button>
     </template>
-  </a-list>
+  </Modal>
+
+  <Modal v-model:show="addEngineState.show" :title="t('search.add')" @after-leave="resetEngineForm">
+    <form id="add-engine-form" class="grid gap-14px" @submit.prevent="addSearchEngine">
+      <div class="grid grid-cols-2 gap-12px">
+        <label class="form-item">
+          {{ t("search.name") }}
+          <input
+            v-model.trim="addEngineState.name"
+            class="field"
+            placeholder="GitHub"
+            pattern=".*\S.*"
+            required
+            autofocus
+            @input="validateEngineName"
+          />
+        </label>
+        <label class="form-item">
+          {{ t("search.description") }}
+          <input v-model.trim="addEngineState.description" class="field" />
+        </label>
+      </div>
+      <label class="form-item">
+        {{ t("search.iconUrl") }}
+        <input
+          v-model.trim="addEngineState.icon"
+          type="url"
+          class="field"
+          placeholder="https://github.com/favicon.ico"
+          pattern="(https?|ftp)://.+"
+          required
+        />
+      </label>
+      <label class="form-item">
+        {{ t("search.searchUrl") }}
+        <textarea
+          v-model.trim="addEngineState.url"
+          class="field"
+          placeholder="https://github.com/search?q={searchText}"
+          rows="2"
+          required
+          @input="validateSearchUrl"
+        ></textarea>
+        <span class="text-12px text-muted">{{ t("search.urlHint", ["{searchText}"]) }}</span>
+      </label>
+    </form>
+
+    <template #action>
+      <button class="btn" @click="addEngineState.show = false">{{ t("common.cancel") }}</button>
+      <button class="btn primary" type="submit" form="add-engine-form">
+        {{ t("search.saveEnable") }}
+      </button>
+    </template>
+  </Modal>
 </template>
 
-<script lang="ts" setup>
-import { ref, reactive, computed } from "vue"
-import { PlusOutlined } from "@ant-design/icons-vue"
-import { DEFAULT_SEARCH_ENGINES } from "@/store/search"
-import { SearchEngineItem } from "@/types/search"
-import { Form } from "ant-design-vue"
-import { useSettingStore, useSearchStore } from "@/store"
+<script lang="ts" setup vapor>
+import { computed, reactive } from "vue"
 import { storeToRefs } from "pinia"
+import { useSettingStore, useSearchStore } from "@/store"
+import { DEFAULT_SEARCH_ENGINES } from "@/store/search"
+import type { SearchEngineItem } from "@/types/search"
+import { useI18n } from "@/plugins/i18n"
+import Modal from "@/components/Modal.vue"
 
+const show = defineModel<boolean>("show", { required: true })
+const { t } = useI18n()
 const settingStore = useSettingStore()
 const searchStore = useSearchStore()
 const { search } = storeToRefs(settingStore)
 const searchEngines = computed(() => Object.values(searchStore.searchEngines))
-
 const defaultEngineKeys = Object.keys(DEFAULT_SEARCH_ENGINES)
-const currentDragEngineId = ref<string>()
 
-const addEngineState = reactive({
+const defaultEngineState = {
   show: false,
   name: "",
   url: "",
   icon: "",
   description: ""
-})
+}
+const addEngineState = reactive({ ...defaultEngineState })
 
-const rules = reactive({
-  name: [{ required: true, message: "请输入名称" }],
-  icon: [{ required: true, message: "请输入图标URL", type: "url" }],
-  url: [{ required: true, message: "请输入地址URL", type: "url" }]
-})
+/**
+ * 自定义引擎使用名称作为 ID，避免覆盖已有引擎
+ */
+function validateEngineName(event: Event) {
+  const input = event.target as HTMLInputElement
+  const name = input.value.trim()
+  const exists = searchEngines.value.some(item => item.id === name)
+  input.setCustomValidity(exists ? t("search.duplicateName") : "")
+}
 
-const { validate, resetFields, validateInfos } = Form.useForm(addEngineState, rules)
-
-function onEngineDragenter(e: Event, moveId: string) {
-  e.preventDefault()
-
-  const currentId = currentDragEngineId.value
-  if (currentId && moveId !== currentId) {
-    const temp = Array.from(search.value.useSearchEngines)
-    const currentIndex = temp.indexOf(currentId)
-    const moveIndex = temp.indexOf(moveId)
-
-    temp.splice(currentIndex, 1)
-    temp.splice(moveIndex, 0, currentId)
-    search.value.useSearchEngines = temp
+/**
+ * 搜索地址使用多行输入框，补充原生网址校验
+ */
+function validateSearchUrl(event: Event) {
+  const input = event.target as HTMLTextAreaElement
+  const value = input.value.trim()
+  try {
+    const url = new URL(value)
+    const valid = ["https:", "http:", "ftp:"].includes(url.protocol)
+    input.setCustomValidity(valid ? "" : t("search.invalidUrl"))
+  } catch {
+    input.setCustomValidity(t("search.invalidUrl"))
   }
 }
 
-function addUseSearchEngines(engineId: string) {
-  const temp = new Set(search.value.useSearchEngines)
-  temp.add(engineId)
-
-  search.value.useSearchEngines = Array.from(temp)
+/**
+ * 弹窗关闭后再清空表单，避免退出动画中内容闪烁
+ */
+function resetEngineForm() {
+  Object.assign(addEngineState, defaultEngineState)
 }
 
-function removeUseSearchEngines(engineId: string) {
-  const temp = new Set(search.value.useSearchEngines)
-  temp.delete(engineId)
+/**
+ * 创建自定义搜索引擎并加入可用列表
+ */
+function addSearchEngine() {
+  const { name, icon, description, url } = addEngineState
+  const data: SearchEngineItem = {
+    name,
+    icon,
+    description,
+    id: name,
+    baseUrl: url
+  }
 
-  search.value.useSearchEngines = Array.from(temp)
+  searchStore.addSearchEngine(data)
+  if (!search.value.useSearchEngines.includes(name)) search.value.useSearchEngines.push(name)
+  addEngineState.show = false
 }
 
-async function addSearchEngine() {
-  try {
-    await validate()
-    const { name, icon, description, url } = addEngineState
-    const data: SearchEngineItem = {
-      name,
-      icon,
-      description,
-      id: name,
-      baseUrl: url
-    }
-
-    searchStore.addSearchEngine(data)
-    addUseSearchEngines(name)
-
-    // 重置并关闭表单
-    resetFields()
-    addEngineState.show = false
-  } catch {}
+/**
+ * 删除自定义引擎时同步移除可用列表中的记录
+ */
+function deleteSearchEngine(id: string) {
+  searchStore.deleteSearchEngine(id)
+  search.value.useSearchEngines = search.value.useSearchEngines.filter(item => item !== id)
 }
 </script>
 
-<style lang="less">
-.search-list {
-  .ant-list-item-meta-title {
-    .ant-tag {
-      margin-left: 8px;
-    }
+<style>
+.engine-list {
+  max-height: min(480px, calc(100vh - 160px));
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+
+.engine-list > li {
+  padding: 13px 12px;
+  transition: background-color 0.2s ease;
+}
+
+.engine-list > li:hover {
+  background: var(--hover-color);
+}
+
+.engine-list > li.current {
+  background: color-mix(in srgb, var(--primary-color) 8%, transparent);
+}
+
+.engine-current {
+  color: color-mix(in srgb, var(--primary-color) 75%, var(--title-color));
+}
+
+/* 保留横版标志的比例，深色主题下仍使用浅色底 */
+.engine-logo {
+  width: 80px;
+  height: 44px;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px rgb(15 23 42 / 8%);
+}
+
+@media (max-width: 520px) {
+  .engine-list > li {
+    gap: 8px;
+    padding: 10px 4px;
   }
 
-  .ant-list-item-meta-avatar {
-    margin-top: 12px;
-
-    img {
-      height: 32px;
-      width: 64px;
-      object-fit: contain;
-    }
-  }
-
-  .ant-list-item-action {
-    margin-left: 0;
-
-    li {
-      padding: 0;
-    }
-
-    span {
-      font-size: 12px;
-    }
-  }
-
-  .add-engine-layout {
-    margin-top: 12px;
-
-    .btn-list {
-      text-align: center;
-      margin-top: 32px;
-
-      > button {
-        margin-right: 8px;
-      }
-    }
+  .engine-logo {
+    width: 56px;
+    height: 36px;
   }
 }
 </style>

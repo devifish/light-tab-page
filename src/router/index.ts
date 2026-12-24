@@ -1,6 +1,5 @@
 import { createRouter, createWebHashHistory } from "vue-router"
 import Home from "@/views/home/Index.vue"
-import Popup from "@/views/popup/Index.vue"
 
 export default createRouter({
   history: createWebHashHistory(),
@@ -13,7 +12,7 @@ export default createRouter({
     {
       path: "/popup",
       name: "Popup",
-      component: Popup
+      component: () => import("@/views/popup/Index.vue")
     }
   ]
 })

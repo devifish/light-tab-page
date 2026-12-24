@@ -1,62 +1,89 @@
 <template>
-  <div class="search-warp">
-    <div v-if="searchSetting.showEngineIcon" class="search-logo">
-      <img :src="search.currentUseEngine.icon" class="logo" alt="logo" draggable="false" />
-    </div>
-    <div class="search-input" ref="searchInput">
-      <a-auto-complete
-        v-model:value="searchText"
-        :open="showComplete"
-        :options="searchSuggestion"
-        :defaultActiveFirstOption="false"
-        size="large"
-        autofocus
-        backfill
-        style="width: 100%"
-        @search="debounceSearchSuggestion"
-        @select="showComplete = false"
-      >
-        <a-input-search
-          :placeholder="t('home.search')"
-          enter-button
-          size="large"
-          @keydown="onSwitchEngines"
-          @click="showComplete = true"
-          @blur="showComplete = false"
-          @search="onSearch"
+  <div class="flex flex-col items-center gap-40px">
+    <img
+      v-if="searchSetting.showEngineIcon"
+      class="h-56px max-w-full object-contain"
+      :src="search.currentUseEngine.icon"
+      :alt="search.currentUseEngine.name"
+      draggable="false"
+    />
+
+    <div
+      role="search"
+      class="search-bar relative flex w-full items-center"
+      :style="{ '--search-radius': toPixel(searchSetting.searchInputRadius) }"
+    >
+      <div v-if="searchSetting.showEngineSelect" class="search-engine relative h-full shrink-0">
+        <select
+          v-model="searchSetting.currentEngine"
+          :aria-label="t('search.engine')"
+          @change="searchInput?.focus()"
         >
-          <template #addonBefore v-if="searchSetting.showEngineSelect">
-            <a-select v-model:value="searchSetting.currentEngine" style="width: 90px">
-              <a-select-option
-                v-for="(value, key) in search.useSearchEngines"
-                :value="key"
-                :key="key"
-              >
-                {{ value.name }}
-              </a-select-option>
-            </a-select>
-          </template>
-        </a-input-search>
-      </a-auto-complete>
+          <option v-for="item in search.searchEngineOptions" :key="item.value" :value="item.value">
+            {{ item.label }}
+          </option>
+        </select>
+        <span class="i-ant-design-down-outlined pointer-events-none absolute text-muted"></span>
+      </div>
+
+      <input
+        ref="searchInput"
+        class="search-complete min-w-0 flex-1"
+        :value="searchText"
+        :placeholder="t('home.search')"
+        :aria-label="t('home.search')"
+        role="combobox"
+        autocomplete="off"
+        aria-autocomplete="list"
+        aria-controls="search-suggestions"
+        :aria-expanded="suggestionVisible"
+        :aria-activedescendant="activeSuggestion"
+        @input="onInput"
+        @compositionend="onInput"
+        @keydown="onKeydown"
+        @click="showSuggestion = true"
+        @blur="showSuggestion = false"
+      />
+
+      <button class="btn primary search-button" :aria-label="t('home.search')" @click="onSearch">
+        <span class="i-ant-design-search-outlined"></span>
+      </button>
+
+      <ul
+        v-show="suggestionVisible"
+        id="search-suggestions"
+        class="search-suggestions absolute z-10 overflow-y-auto"
+        role="listbox"
+        @mousedown.prevent
+      >
+        <li
+          v-for="(item, index) in searchSuggestion"
+          :id="'suggestion-' + index"
+          :key="index"
+          class="flex cursor-pointer items-center gap-12px px-12px py-10px"
+          role="option"
+          :aria-selected="index === suggestionIndex"
+          @click="selectSuggestion(item)"
+        >
+          <span class="i-ant-design-search-outlined shrink-0 text-muted"></span>
+          <span class="truncate">{{ item }}</span>
+        </li>
+      </ul>
     </div>
   </div>
 </template>
 
-<script lang="ts" setup>
+<script lang="ts" setup vapor>
 import { useSettingStore, useSearchStore } from "@/store"
+import { SearchSuggestion } from "@/types/search"
 import { debounce } from "@/utils/async"
-import { isEmpty } from "@/utils/common"
+import { toPixel } from "@/utils/format"
 import { storeToRefs } from "pinia"
-import { ref, computed, watch } from "vue"
-import { useI18n } from "vue-i18n"
+import { ref, computed, nextTick, onMounted, watch } from "vue"
+import { useI18n } from "@/plugins/i18n"
 
 interface SearchProps {
   value?: string
-}
-
-interface SuggestionItem {
-  title?: string
-  value: string
 }
 
 const { t } = useI18n()
@@ -65,37 +92,102 @@ const search = useSearchStore()
 const { search: searchSetting } = storeToRefs(setting)
 const props = defineProps<SearchProps>()
 
-const showComplete = ref(false),
-  searchInputRadius = computed(() => `${searchSetting.value.searchInputRadius}px`),
-  searchSuggestion = ref<SuggestionItem[]>()
+const searchInput = ref<HTMLInputElement>()
+const searchSuggestion = ref<string[]>([])
+const suggestionIndex = ref(-1)
+const showSuggestion = ref(false)
+const suggestionVisible = computed(() => {
+  const enabled = searchSetting.value.suggestion !== SearchSuggestion.none
+  return enabled && showSuggestion.value && searchSuggestion.value.length > 0
+})
+
+const activeSuggestion = computed(() => {
+  if (!suggestionVisible.value || suggestionIndex.value < 0) return
+  return "suggestion-" + suggestionIndex.value
+})
 
 // 搜索内容
-const searchText = ref(props.value)
+const searchText = ref(props.value ?? "")
 watch(
   () => props.value,
   value => (searchText.value = value ?? "")
 )
+watch(() => searchSetting.value.suggestion, clearSuggestions)
+onMounted(() => searchInput.value?.focus())
 
 /**
  * 搜索框搜索事件
  * 将搜索内容重定向到搜索引擎
  */
-function onSearch(searchText: string) {
-  search.submitSearch(searchText)
+function onSearch() {
+  showSuggestion.value = false
+  if (!searchText.value.trim()) return
+  search.submitSearch(searchText.value)
 }
 
 /**
- * 搜索建议自动完成处理
- * 获取搜索建议数据
+ * 输入内容或建议来源变化后，清除旧列表和键盘选中位置
  */
-const debounceSearchSuggestion = debounce(handleSearchSuggestion)
-async function handleSearchSuggestion(value: string) {
-  if (isEmpty(value)) {
-    searchSuggestion.value = []
-  } else {
-    const suggestion: string[] = await search.getSuggestion(value)
-    searchSuggestion.value = suggestion.map(item => ({ value: item }))
+function clearSuggestions() {
+  showSuggestion.value = false
+  searchSuggestion.value = []
+  suggestionIndex.value = -1
+}
+
+/**
+ * 输入法组词时只更新文本，确认候选词后再请求建议
+ */
+function onInput(event: Event) {
+  const value = (event.target as HTMLInputElement).value
+  const { suggestion } = searchSetting.value
+  searchText.value = value
+  clearSuggestions()
+
+  if (!value || suggestion === SearchSuggestion.none) return
+  if (event instanceof InputEvent && event.isComposing) return
+
+  showSuggestion.value = true
+  debounceSearchSuggestion(value, suggestion)
+}
+
+const debounceSearchSuggestion = debounce(async (value: string, source: SearchSuggestion) => {
+  if (value !== searchText.value || source !== searchSetting.value.suggestion) return
+  const suggestions = await search.getSuggestion(value)
+  if (value !== searchText.value || source !== searchSetting.value.suggestion) return
+
+  searchSuggestion.value = suggestions
+})
+
+function selectSuggestion(value: string) {
+  searchText.value = value
+  showSuggestion.value = false
+}
+
+async function onKeydown(e: KeyboardEvent) {
+  if (e.isComposing) return
+  if (e.key === "Tab") return onSwitchEngines(e)
+  if (e.key === "Enter") return onSearch()
+  if (e.key === "Escape") {
+    showSuggestion.value = false
+    return
   }
+
+  // 仅用方向键回填建议，直接回车仍搜索原文
+  if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return
+  if (searchSetting.value.suggestion === SearchSuggestion.none) return
+  const length = searchSuggestion.value.length
+  if (!length) return
+
+  e.preventDefault()
+  showSuggestion.value = true
+  const index = suggestionIndex.value + (e.key === "ArrowDown" ? 1 : -1)
+  suggestionIndex.value = index < 0 ? length - 1 : index % length
+  searchText.value = searchSuggestion.value[suggestionIndex.value]
+
+  // 键盘选择时让当前项保持可见
+  await nextTick()
+  const optionId = activeSuggestion.value
+  if (optionId) document.getElementById(optionId)?.scrollIntoView({ block: "nearest" })
 }
 
 /**
@@ -103,96 +195,116 @@ async function handleSearchSuggestion(value: string) {
  * 切换当前的搜索引擎
  */
 function onSwitchEngines(e: KeyboardEvent) {
-  if (e.key !== "Tab") return
-
   e.preventDefault()
+  e.stopPropagation()
 
-  const engineKeys = Object.keys(search.useSearchEngines)
-  const length = engineKeys.length
+  const engines = search.searchEngineOptions
+  if (engines.length < 2) return
 
-  let currentIndex = engineKeys.indexOf(searchSetting.value.currentEngine)
-  currentIndex += e.shiftKey ? -1 : 1
-
-  searchSetting.value.currentEngine =
-    currentIndex < 0
-      ? engineKeys[length - 1]
-      : currentIndex < length
-      ? engineKeys[currentIndex]
-      : engineKeys[0]
+  const currentIndex = engines.findIndex(item => item.value === searchSetting.value.currentEngine)
+  const index = currentIndex + (e.shiftKey ? -1 : 1)
+  searchSetting.value.currentEngine = engines[(index + engines.length) % engines.length].value
 }
 </script>
 
-<style lang="less">
-@logo-h: 64px;
-@input-h: 44px;
-@search-radius: v-bind(searchInputRadius);
-
-.search-warp {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: space-between;
-  row-gap: 64px;
-
-  .search-logo img {
-    height: @logo-h;
-    width: auto;
-    transition: all 0.3s ease;
-  }
-
-  .search-input {
-    width: 700px;
-
-    .ant-input {
-      height: @input-h;
-    }
-
-    .ant-input-search-button {
-      height: @input-h;
-      width: 72px;
-    }
-
-    .ant-input,
-    .ant-input-group-addon:first-child {
-      border-bottom-left-radius: @search-radius;
-      border-top-left-radius: @search-radius;
-    }
-
-    .ant-input-group-addon:first-child .ant-select-selection-search {
-      display: none;
-    }
-
-    .ant-input-search-button {
-      border-bottom-right-radius: @search-radius !important;
-      border-top-right-radius: @search-radius !important;
-    }
-
-    // 去除搜索按钮底色（防止在设置壁纸后白底）
-    .ant-input-group-addon:last-child {
-      background-color: transparent;
-    }
-
-    .ant-input-group-addon {
-      background-color: #ffffff;
-
-      .ant-select-selection-item {
-        line-height: 30px;
-      }
-    }
-  }
+<style>
+.search-bar {
+  --inner-radius: max(0px, var(--search-radius) - 7px);
+  height: 52px;
+  padding: 6px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--search-radius);
+  background: var(--surface-color);
+  box-shadow: 0 10px 36px rgb(15 23 42 / 8%), 0 2px 6px rgb(15 23 42 / 4%);
+  transition: border-color 0.2s, box-shadow 0.2s;
 }
 
-[data-theme="dark"] {
-  .search-input {
-    .ant-input,
-    .ant-input-group-addon {
-      background-color: #14141414;
-    }
+.search-bar:focus-within {
+  border-color: color-mix(in srgb, var(--primary-color) 45%, var(--border-color));
+  box-shadow:
+    0 10px 36px rgb(15 23 42 / 10%),
+    0 0 0 3px color-mix(in srgb, var(--primary-color) 8%, transparent);
+}
 
-    // 深色模式搜索按钮半透明
-    .ant-input-search-button {
-      opacity: 0.7;
-    }
-  }
+.search-engine::after {
+  content: "";
+  position: absolute;
+  inset: 10px 0 10px auto;
+  border-right: 1px solid var(--border-color);
+}
+
+.search-engine select {
+  width: clamp(90px, 20vw, 112px);
+  height: 100%;
+  padding: 0 34px 0 14px;
+  border: 0;
+  border-radius: var(--inner-radius);
+  appearance: none;
+  cursor: pointer;
+  background: var(--surface-color);
+  color: var(--title-color);
+  font-size: 14px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+}
+
+.search-engine select:hover {
+  background: var(--hover-color);
+}
+
+.search-engine > span {
+  inset: 0 14px 0 auto;
+  margin: auto;
+  width: 12px;
+  height: 12px;
+}
+
+.search-complete {
+  height: 100%;
+  padding: 0 16px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text-color);
+  caret-color: var(--primary-color);
+  font-size: 16px;
+}
+
+.search-complete::placeholder {
+  color: var(--muted-color);
+}
+
+.search-bar .search-button {
+  width: 58px;
+  height: 100%;
+  border-radius: var(--inner-radius);
+}
+
+.search-button > span {
+  width: 20px;
+  height: 20px;
+}
+
+.search-suggestions {
+  inset: calc(100% + 10px) -1px auto;
+  max-height: min(320px, 40vh);
+  padding: 6px;
+  border: 1px solid var(--border-color);
+  border-radius: min(var(--search-radius), 18px);
+  background: var(--surface-color);
+  box-shadow: var(--shadow);
+}
+
+.search-suggestions li {
+  border-radius: min(var(--inner-radius), 11px);
+}
+
+.search-suggestions li:hover,
+.search-suggestions li[aria-selected="true"] {
+  background: var(--hover-color);
+}
+
+.search-suggestions li[aria-selected="true"] {
+  color: var(--primary-color);
 }
 </style>

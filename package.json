@@ -2,6 +2,7 @@
   "name": "light-tab-page",
   "version": "1.5.2",
   "private": true,
+  "type": "module",
   "author": "Devifish",
   "license": "MIT",
   "repository": {
@@ -15,35 +16,39 @@
     "check": "vue-tsc --noEmit"
   },
   "dependencies": {
-    "@ant-design/icons-vue": "^6.1.0",
-    "ant-design-vue": "4.0.0",
-    "axios": "^1.4.0",
+    "@intlify/core-base": "^11.6.0",
+    "@wxt-dev/browser": "^0.3.10",
+    "axios": "^1.23.0",
     "dayjs": "^1.11.8",
-    "file-saver": "^2.0.5",
-    "localforage": "^1.10.0",
-    "pinia": "^2.1.4",
-    "pinia-plugin-persistedstate": "^3.1.0",
-    "vue": "^3.3.4",
-    "vue-i18n": "9.3.0-beta.19",
-    "vue-router": "^4.2.2",
-    "webextension-polyfill": "^0.10.0"
+    "idb-keyval": "^6.3.0",
+    "petite-vue-i18n": "^11.6.0",
+    "pinia": "^4.1.1",
+    "pinia-plugin-persistedstate": "^4.7.1",
+    "vue": "3.6.0-rc.20",
+    "vue-router": "5.7.6"
   },
   "devDependencies": {
-    "@intlify/unplugin-vue-i18n": "^0.11.0",
-    "@types/chrome": "^0.0.239",
-    "@types/file-saver": "^2.0.5",
-    "@types/node": "^18.14.2",
-    "@types/webextension-polyfill": "^0.10.0",
-    "@vitejs/plugin-vue": "^4.2.3",
-    "@vue/compiler-sfc": "^3.3.4",
-    "less": "^4.1.2",
-    "typescript": "~5.0.4",
-    "unplugin-vue-components": "^0.25.1",
-    "vite": "^4.3.9",
-    "vue-tsc": "^1.8.3"
+    "@iconify-json/ant-design": "^1.2.9",
+    "@intlify/unplugin-vue-i18n": "^11.2.10",
+    "@types/node": "^22.20.8",
+    "@vitejs/plugin-vue": "^6.1.2",
+    "@vue/compiler-sfc": "3.6.0-rc.20",
+    "@vue/shared": "3.6.0-rc.20",
+    "typescript": "~6.0.3",
+    "unocss": "^66.15.0",
+    "vite": "^8.4.5",
+    "vue-tsc": "^3.4.4"
+  },
+  "overrides": {
+    "@intlify/unplugin-vue-i18n": { "vue": "$vue" },
+    "@vue-macros/common": { "vue": "$vue" },
+    "petite-vue-i18n": { "vue": "$vue" },
+    "pinia": { "vue": "$vue" }
   },
   "engines": {
-    "node": ">=14",
-    "pnpm": ">=6"
+    "node": "^22.18.0 || >=24.11.0"
+  },
+  "allowScripts": {
+    "esbuild": true
   }
 }

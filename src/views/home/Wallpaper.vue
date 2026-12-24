@@ -1,23 +1,36 @@
 <template>
   <div
-    id="wallpaper-image"
-    v-if="!isEmpty(background.url)"
-    :style="{ backgroundImage: `url(${background.url})` }"
+    v-if="background.url"
+    class="absolute bg-cover bg-center bg-no-repeat"
+    :style="{
+      backgroundImage: `url(${background.url})`,
+      inset: toPixel(-2 * blur),
+      filter: `blur(${toPixel(blur)})`
+    }"
   >
-    <div class="wallpaper-mask"></div>
+    <div
+      class="h-full w-full"
+      :style="{ backgroundColor: background.maskColor?.toString(), opacity: maskOpacity }"
+    ></div>
   </div>
 </template>
 
-<script lang="ts" setup>
-import { computed } from "vue"
-import { verifyImageUrl } from "@/utils/img"
+<script lang="ts" setup vapor>
+import { computed, onWatcherCleanup, watchSyncEffect } from "vue"
 import { BackgroundType, ThemeMode } from "@/types/setting"
 import { useSettingStore } from "@/store"
-import { isEmpty } from "@/utils/common"
+import { getDailyWallpaperUrl } from "@/api/bing"
+import { isObjectURL } from "@/utils/browser"
+import { toPixel } from "@/utils/format"
+import { isImageFile } from "@/utils/img"
 import { storeToRefs } from "pinia"
 
 const settingStore = useSettingStore()
 const { background, currentTheme } = storeToRefs(settingStore)
+const blur = computed(() => background.value.blur ?? 0)
+
+// 监听壁纸类型，仅在使用本地壁纸时监听图片 ID
+watchSyncEffect(loadWallpaper)
 
 // 遮罩不透明度
 const maskOpacity = computed(() => {
@@ -29,39 +42,36 @@ const maskOpacity = computed(() => {
     : maskOpacity
 })
 
-// 如果 URL无效则重新加载
-const verifyBackground = await verifyImageUrl(background.value.url!)
-if (!verifyBackground) {
-  await settingStore.reloadBackgroundImage()
-}
+async function loadWallpaper() {
+  const { type } = background.value
 
-// 加载Bing每日壁纸
-if (background.value.type === BackgroundType.Bing) {
-  await settingStore.loadBingDailyWallpaper()
+  // 更换壁纸或卸载组件时释放旧地址，忽略未完成的请求
+  let cancelled = false
+  onWatcherCleanup(() => {
+    cancelled = true
+    const { url } = background.value
+    if (url && isObjectURL(url)) URL.revokeObjectURL(url)
+    background.value.url = null
+  })
+
+  if (type === BackgroundType.Bing) {
+    const url = await getDailyWallpaperUrl()
+    if (cancelled) return
+    background.value.url = url
+    return
+  }
+
+  if (type !== BackgroundType.Local) return
+  const { id } = background.value
+  if (!id) return
+
+  const file = await settingStore.getBackgroundImage(id)
+  if (cancelled) return
+  if (!file || !isImageFile(file)) {
+    background.value.id = null
+    return
+  }
+
+  background.value.url = URL.createObjectURL(file)
 }
 </script>
-
-<style lang="less">
-@wallpaper-blur: v-bind("`${background.blur}px`");
-
-#wallpaper-image {
-  position: absolute;
-  top: calc(@wallpaper-blur * -2);
-  left: calc(@wallpaper-blur * -2);
-  right: calc(@wallpaper-blur * -2);
-  bottom: calc(@wallpaper-blur * -2);
-
-  background-repeat: no-repeat;
-  background-size: cover;
-  background-position: center;
-  filter: blur(@wallpaper-blur);
-
-  .wallpaper-mask {
-    width: 100%;
-    height: 100%;
-
-    background-color: v-bind("background.maskColor");
-    opacity: v-bind("maskOpacity");
-  }
-}
-</style>

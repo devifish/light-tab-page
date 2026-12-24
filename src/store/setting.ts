@@ -1,12 +1,8 @@
 import { defineStore } from "pinia"
-import { copy, isEmpty, uuid } from "@/utils/common"
-import { wallpaperStore } from "@/plugins/localforage"
+import { isEmpty, uuid } from "@/utils/common"
+import { createStore, del, get, set } from "idb-keyval"
 import { isImageFile } from "@/utils/img"
 import { usePreferredDark } from "@/utils/use"
-import { getDailyWallpaperUrl } from "@/api/bing"
-import { isObjectURL } from "@/utils/browser"
-import { saveAs } from "file-saver"
-import { fromUrl } from "@/utils/palette"
 import {
   BackgroundSetting,
   BackgroundType,
@@ -32,8 +28,11 @@ export interface SettingState {
 
 const BACKUP_FILE_MARK = "_MARK_"
 const DEFAULT_COLOR = ["#1890ff", "#7FBA00", "#F25022", "#FFB900", "#00A4EF", "#1F1F1F"]
+const wallpaperStore = createStore(import.meta.env.npm_package_name, "wallpaper")
+const preferredDark = usePreferredDark()
 
 export default defineStore("setting", {
+  persist: { omit: ["background.url"] },
   state: (): SettingState => ({
     lang: LanguageType.Auto,
     theme: {
@@ -44,7 +43,7 @@ export default defineStore("setting", {
     background: {
       id: "",
       type: BackgroundType.None,
-      url: "",
+      url: null,
       blur: 0,
       maskColor: "#000",
       maskOpacity: 0,
@@ -55,7 +54,7 @@ export default defineStore("setting", {
       openPageTarget: OpenPageTarget.Blank,
       showEngineIcon: true,
       showEngineSelect: true,
-      searchInputRadius: 4,
+      searchInputRadius: 26,
       useSearchEngines: ["bing", "google", "baidu"],
       suggestion: SearchSuggestion.none
     },
@@ -66,7 +65,7 @@ export default defineStore("setting", {
       gap: 16,
       iconSize: 32,
       boardSize: 64,
-      boardRadius: 4,
+      boardRadius: 16,
       boardColor: "#fff",
       boardOpacity: 0.8
     },
@@ -95,12 +94,8 @@ export default defineStore("setting", {
     currentTheme(): ThemeMode.Dart | ThemeMode.Light {
       const mode = this.theme.mode
 
-      if (mode === ThemeMode.Auto) {
-        const isDark = usePreferredDark()
-        return isDark.value ? ThemeMode.Dart : ThemeMode.Light
-      } else {
-        return mode
-      }
+      if (mode !== ThemeMode.Auto) return mode
+      return preferredDark.value ? ThemeMode.Dart : ThemeMode.Light
     },
 
     /**
@@ -120,62 +115,32 @@ export default defineStore("setting", {
   actions: {
     /**
      * 上传壁纸
-     * @param param0
      * @param imageFile
      */
     async uploadBackgroundImage(imageFile: File) {
       if (!isImageFile(imageFile)) throw new Error("这不是一个图片文件")
 
-      const id = uuid(),
-        url = URL.createObjectURL(imageFile),
-        url_old = this.background.url
+      // 文件类型匹配也可能无法解码，先确认新图可用再替换旧壁纸
+      const bitmap = await createImageBitmap(imageFile)
+      bitmap.close()
 
-      // 清除上次壁纸，ObjectURL可能导致内存溢出
-      await wallpaperStore.clear()
-      if (url_old && isObjectURL(url_old)) {
-        URL.revokeObjectURL(url_old)
-      }
+      const id = uuid()
+      const background = this.background
 
-      // 保存图片到IndexedDB
-      await wallpaperStore.setItem<Blob>(id, imageFile)
-      copy({ id, url }, this.background)
+      // 原图保存成功后再清理旧数据
+      await set(id, imageFile, wallpaperStore)
+      const oldId = background.id
+      background.id = id
+
+      if (oldId) await del(oldId, wallpaperStore)
+      return id
     },
 
     /**
-     * 重新加载壁纸
-     * 壁纸使用BlobUrl实现，数据生命周期为session
-     * @param param0
+     * 读取本地壁纸原图
      */
-    async reloadBackgroundImage() {
-      const id = this.background?.id!
-      const file = await wallpaperStore.getItem<Blob>(id)
-
-      // 校验图片数据是否可用，否则删除该数据
-      if (file && isImageFile(file)) {
-        const url = URL.createObjectURL(file)
-        this.background.url = url
-      } else {
-        this.background.id = null
-        this.background.url = null
-        await wallpaperStore.removeItem(id)
-      }
-    },
-
-    /**
-     * 加载Bing每日壁纸
-     * @param param0
-     * @param imageFile
-     */
-    async loadBingDailyWallpaper() {
-      const url = await getDailyWallpaperUrl()
-
-      if (isEmpty(url)) return
-      this.background.url = url
-    },
-
-    async loadWallpaperPalette() {
-      const { url } = this.background
-      this.theme.colorPalette = await fromUrl(url!)
+    getBackgroundImage(id: string) {
+      return get<Blob>(id, wallpaperStore)
     },
 
     /**
@@ -189,9 +154,16 @@ export default defineStore("setting", {
         ...window.localStorage
       })
 
-      // 保存文件
+      // 使用浏览器原生下载保存备份
       const blob = new Blob([dataJson], { type: "application/json;charset=utf-8" })
-      saveAs(blob, `${npm_package_name}_${npm_package_version}.json`)
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement("a")
+      link.href = url
+      link.download = `${npm_package_name}_${npm_package_version}.json`
+      link.click()
+
+      // 等浏览器开始下载后再释放临时地址
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
     },
 
     /**

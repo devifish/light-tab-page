@@ -22,7 +22,7 @@ const SEARCH_ENGINES_STORAGE = "search-engines"
 const SEARCH_HISTORY_STORAGE = "search-history"
 const SEARCH_HISTORY_LENGTH = 100
 
-const ruleModules = import.meta.glob<true, string, Rule>("/src/rules/*.json", { eager: true })
+const ruleModules = import.meta.glob<Rule>("/src/rules/*.json", { eager: true, import: "default" })
 const rules: Rules = Object.values(ruleModules)
 export const DEFAULT_SEARCH_ENGINES: SearchEngineData = Object.fromEntries(
   rules.map(item => [
@@ -78,6 +78,16 @@ export default defineStore("search", {
         temp[id] = searchEngine
       }
       return temp
+    },
+
+    /**
+     * 首页和设置面板共用可选的搜索引擎
+     */
+    searchEngineOptions() {
+      return Object.values(this.useSearchEngines).map(item => ({
+        label: item.name,
+        value: item.id
+      }))
     }
   },
   actions: {
@@ -130,7 +140,7 @@ export default defineStore("search", {
      * @param searchText
      * @returns
      */
-    getSuggestion(searchText: string) {
+    async getSuggestion(searchText: string) {
       const { search } = useSettingStore()
 
       switch (search.suggestion) {

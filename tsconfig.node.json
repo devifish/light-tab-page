@@ -3,8 +3,10 @@
     "composite": true,
     "skipLibCheck": true,
     "module": "ESNext",
+    "types": ["node"],
     "moduleResolution": "bundler",
+    "rewriteRelativeImportExtensions": true,
     "allowSyntheticDefaultImports": true
   },
-  "include": ["script/**/*.ts", "vite.config.ts", "manifest.config.ts"]
+  "include": ["script/**/*.ts", "vite.config.ts", "manifest.config.ts", "uno.config.ts"]
 }

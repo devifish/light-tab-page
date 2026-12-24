@@ -32,7 +32,7 @@ export async function verifyImageUrl(url: string) {
  * @returns boolean
  */
 export function isImageFile(file: Blob) {
-  const imageType = ["png", "jpeg", "jpg", "gif"]
+  const imageType = ["png", "jpeg", "jpg", "gif", "webp", "avif", "jxl"]
 
   let fileType = file.type
   fileType = fileType.substring(fileType.lastIndexOf("/") + 1, fileType.length)

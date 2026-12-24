@@ -19,28 +19,29 @@
 - 🪟 Bing 每日壁纸
 - 🎨 切换主题（主色调）
 - ⏱️ 最近搜索/浏览导航
-- ⚡ 加载迅速 (< 50ms)
+- ⚡ 加载迅速 (< 100ms)
 
 ## 依赖
 
-| 依赖           | 版本  |
-| -------------- | ----- |
-| Typescript     | 5.0.4 |
-| Vue.js         | 3.3.4 |
-| Pinia          | 2.1.4 |
-| Vue Router     | 4.2.2 |
-| Vite           | 4.3.9 |
-| Ant Design Vue | 4.0.0 |
+| 依赖            | 版本         |
+| --------------- | ------------ |
+| TypeScript      | 6.0.3        |
+| Vue.js Vapor    | 3.6.0-rc.20  |
+| Vue Router      | 5.7.6        |
+| Pinia           | 4.1.1        |
+| Petite Vue I18n | 11.6.0       |
+| Vite            | 8.4.5        |
+| UnoCSS          | 66.15.0      |
 
-- 推荐使用 `PNPM` 及 `Node.js 18` 及以上版本运行/构建当前项目
+- 使用 npm 和 Node.js `^22.18.0 || >=24.11.0` 运行或构建项目
 
 ## 开发
 
 ```
 git clone https://github.com/Devifish/light-tab-page.git
 cd light-tab-page
-pnpm install
-pnpm run dev
+npm install
+npm run dev
 ```
 
 ## 赞助

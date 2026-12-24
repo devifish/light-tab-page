@@ -1,56 +1,75 @@
 <template>
-  <setting-item horizontal>
-    <template #lable>
-      <span>{{ t("layout.topSiteBar") }}</span>
-      <icon-tooltip v-if="!topSite.enable" :title="t('layout.topSiteBarTip')" type="warn" />
-    </template>
-
-    <a-switch
-      v-model:checked="topSite.enable"
-      :disabled="!isExtension"
-      v-permis="Permis.topSite"
-    />
-  </setting-item>
+  <SettingSwitch
+    :model-value="topSite.enable"
+    :label="t('layout.topSiteBar')"
+    :disabled="!isExtension || requestingPermission"
+    @update:model-value="changeTopSite"
+  >
+    <IconTooltip v-if="!topSite.enable" :title="t('layout.topSiteBarTip')" type="warn" />
+  </SettingSwitch>
 
   <template v-if="topSite.enable">
-    <setting-item :lable="t('layout.colRow')">
-      <a-slider
-        v-model:value="topSite.col"
-        :min="4"
-        :max="8"
-        :marks="{ 4: '4列', 6: '6列', 8: '8列' }"
-        dots
-      />
-      <a-slider
-        v-model:value="topSite.row"
-        :min="1"
-        :max="3"
-        :marks="{ 1: '1行', 2: '2行', 3: '3行' }"
-      />
-    </setting-item>
-
-    <setting-item :lable="t('layout.space')">
-      <a-slider v-model:value="topSite.gap" :min="0" :max="48" :tipFormatter="toPixel" />
-    </setting-item>
+    <div class="setting-columns grid grid-cols-2 items-center gap-16px">
+      <SettingRange v-model="topSite.col" :label="t('layout.column')" :min="4" :max="8" />
+      <SettingRange v-model="topSite.row" :label="t('layout.row')" :min="1" :max="3" />
+    </div>
+    <SettingRange v-model="topSite.gap" :label="t('layout.space')" :max="48" unit="px" />
   </template>
 
-  <setting-item :lable="t('layout.align.text')">
-    <a-radio-group v-model:value="layout.align" button-style="solid">
-      <a-radio :value="AlignType.searchCenter">{{ t("layout.align.searchCenter") }}</a-radio>
-      <a-radio :value="AlignType.overallCenter">{{ t("layout.align.overallCenter") }}</a-radio>
-    </a-radio-group>
-  </setting-item>
+  <SettingOptions
+    v-model="layout.align"
+    name="align"
+    :label="t('layout.align.text')"
+    :options="alignments"
+  />
 </template>
 
-<script lang="ts" setup>
+<script lang="ts" setup vapor>
+import { ref } from "vue"
+import { storeToRefs } from "pinia"
 import { useSettingStore } from "@/store"
 import { AlignType } from "@/types/setting"
-import { toPixel } from "@/utils/format"
-import { isExtension, Permis } from "@/plugins/extension"
-import { useI18n } from "vue-i18n"
-import { storeToRefs } from "pinia"
+import { isExtension, Permis, requestPermissions } from "@/plugins/extension"
+import { useI18n } from "@/plugins/i18n"
+import IconTooltip from "@/components/IconTooltip.vue"
+import SettingOptions from "@/components/SettingOptions.vue"
+import SettingRange from "@/components/SettingRange.vue"
+import SettingSwitch from "@/components/SettingSwitch.vue"
 
 const { t } = useI18n()
 const settingStore = useSettingStore()
 const { topSite, layout } = storeToRefs(settingStore)
+const alignments = [
+  { labelKey: "layout.align.searchCenter", value: AlignType.searchCenter },
+  { labelKey: "layout.align.overallCenter", value: AlignType.overallCenter }
+]
+const requestingPermission = ref(false)
+
+/**
+ * 授权成功后再开启导航，避免提前触发网站同步
+ */
+async function changeTopSite(enabled: boolean) {
+  if (!enabled) {
+    topSite.value.enable = false
+    return
+  }
+
+  requestingPermission.value = true
+  try {
+    const granted = await requestPermissions(Permis.topSite)
+    if (granted) topSite.value.enable = true
+  } finally {
+    requestingPermission.value = false
+  }
+}
 </script>
+
+<style>
+.setting-columns {
+  margin: 16px 0;
+}
+
+.setting-columns .setting-item {
+  margin-top: 0;
+}
+</style>

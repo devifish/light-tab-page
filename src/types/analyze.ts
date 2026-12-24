@@ -1,4 +1,4 @@
-import axios from "@/plugins/axios"
+import axios, { textResponse } from "@/plugins/axios"
 import { isEmpty } from "@/utils/common"
 
 export interface AnalyzeUrlData {
@@ -49,13 +49,9 @@ export class AnalyzeCss {
   }
 
   static async load(url: string) {
-    const { data } = await axios.get<Document>(url, {
-      responseType: "document"
-    })
-
-    if (!(data instanceof Document)) throw new Error("error content")
-
-    return new AnalyzeCss(data)
+    const { data } = await axios.get<string>(url, textResponse)
+    const document = new DOMParser().parseFromString(data, "text/html")
+    return new AnalyzeCss(document)
   }
 
   getElements(rule: string): AnalyzeCss[] {

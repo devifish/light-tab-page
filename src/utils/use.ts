@@ -1,4 +1,4 @@
-import { onUnmounted, ref } from "vue"
+import { onScopeDispose, ref } from "vue"
 
 /**
  * Reactive Media Query.
@@ -19,9 +19,10 @@ export function useMediaQuery(query: string) {
 
   mediaQuery.addEventListener("change", handler)
 
-  onUnmounted(() => {
+  // 页面级主题监听跟随页面销毁，组件内使用时跟随作用域清理
+  onScopeDispose(() => {
     mediaQuery.removeEventListener("change", handler)
-  })
+  }, true)
   return matches
 }
 

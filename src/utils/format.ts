@@ -8,6 +8,14 @@ export const SECOND = 1000,
 export const toPixel = (px: string | number | undefined) => `${px ?? 0}px`
 export const toPercent = (percent: number | undefined) => `${Math.round((percent ?? 0) * 100)}%`
 
+/**
+ * 兼容旧壁纸调色板中缺少前导零的颜色
+ */
+export function formatPaletteColor(color: string) {
+  if (!color.startsWith("#") || color.length >= 7) return color
+  return `#${color.slice(1).padStart(6, "0")}`
+}
+
 export function timediff(source: number, target: number = Date.now()) {
   const diff = target - source
 

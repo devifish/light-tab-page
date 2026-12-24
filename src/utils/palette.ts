@@ -1,4 +1,5 @@
 import { getPixels } from "./img"
+import { formatPaletteColor } from "./format"
 
 interface RGBColor {
   r: number
@@ -221,5 +222,5 @@ export async function fromUrl(url: string) {
   }
 
   result.sort((i1, i2) => i2.count - i1.count)
-  return result.slice(0, 10).map(i => `#${i.color}`)
+  return result.slice(0, 10).map(item => formatPaletteColor(`#${item.color}`))
 }

@@ -1,126 +1,127 @@
 <template>
-  <main id="popup-layout">
-    <div class="title">
-      <a-select v-model:value="popup.current" :bordered="false" size="small">
-        <a-select-option v-for="(item, index) of popupMenu" :value="index" :key="item.title">
-          <span>
-            <component :is="item.icon" />
-            {{ item.title }}
-          </span>
-        </a-select-option>
-      </a-select>
+  <main class="popup-layout flex flex-col">
+    <header class="popup-header flex items-center gap-4">
+      <button
+        v-if="setting.topSite.enable"
+        class="popup-tab flex items-center gap-1.5"
+        :aria-pressed="!showHistory"
+        @click="setting.popup.current = 0"
+      >
+        <i class="i-ant-design-appstore-outlined" aria-hidden="true"></i>
+        {{ t("popup.topsite") }}
+      </button>
+      <button
+        class="popup-tab flex items-center gap-1.5"
+        :aria-pressed="showHistory"
+        @click="setting.popup.current = historyIndex"
+      >
+        <i class="i-ant-design-history-outlined" aria-hidden="true"></i>
+        {{ t("popup.searchHistory") }}
+      </button>
 
-      <div class="action-menu" v-if="currentMenu">
-        <a-tooltip v-for="item of currentMenu.actions" :key="item.title" :title="item.title">
-          <a-button type="text" size="small" @click="item.click">
-            <component :is="item.icon" />
-          </a-button>
-        </a-tooltip>
-      </div>
-    </div>
+      <button
+        v-if="showHistory && search.history.length"
+        class="icon-btn ml-auto"
+        :title="t('common.clean')"
+        :aria-label="t('common.clean')"
+        @click="search.cleanHistory()"
+      >
+        <i class="i-ant-design-rest-outlined" aria-hidden="true"></i>
+      </button>
+    </header>
 
-    <div v-if="currentMenu" class="content-warp">
-      <transition name="fade" mode="out-in">
-        <keep-alive>
-          <component :is="currentMenu.component" />
-        </keep-alive>
-      </transition>
+    <div class="flex-1 overflow-y-auto overflow-x-hidden">
+      <Transition name="fade" mode="out-in">
+        <SearchHistory v-if="showHistory" />
+        <HomeTopSite v-else />
+      </Transition>
     </div>
   </main>
 </template>
 
-<script lang="ts" setup>
-import { computed, DefineComponent, FunctionalComponent } from "vue"
+<script lang="ts" setup vapor>
+import { computed } from "vue"
 import { useSearchStore, useSettingStore } from "@/store"
-import { HistoryOutlined, RestOutlined, AppstoreOutlined } from "@ant-design/icons-vue"
+import { useI18n } from "@/plugins/i18n"
 import HomeTopSite from "./HomeTopSite.vue"
 import SearchHistory from "./SearchHistory.vue"
-import { useI18n } from "vue-i18n"
-import { storeToRefs } from "pinia"
-
-interface ActionItem {
-  title: string
-  icon: FunctionalComponent
-  click?: () => void
-}
-
-interface PopupMenuItem {
-  title: string
-  icon: FunctionalComponent
-  skip?: boolean
-  component: DefineComponent<{}, {}, any>
-  actions?: Array<ActionItem>
-}
 
 const { t } = useI18n()
-const store = useSettingStore()
-const { popup } = storeToRefs(store)
+const setting = useSettingStore()
+const search = useSearchStore()
 
-const popupMenu = computed<PopupMenuItem[]>(() =>
-  [
-    {
-      title: t("popup.topsite"),
-      icon: AppstoreOutlined,
-      skip: !store.topSite.enable,
-      component: HomeTopSite
-    },
-    {
-      title: t("popup.searchHistory"),
-      icon: HistoryOutlined,
-      component: SearchHistory,
-      actions: [
-        {
-          title: t("common.clean"),
-          icon: RestOutlined,
-          click: cleanHistory
-        }
-      ]
-    }
-  ].filter(item => !item.skip)
-)
-
-// 当前菜单
-const currentMenu = computed(() => popupMenu.value[popup.value.current])
-
-function cleanHistory() {
-  const searchStore = useSearchStore()
-  searchStore.cleanHistory()
-}
+// 沿用原有菜单索引，关闭导航栏后始终展示历史记录
+const historyIndex = computed(() => (setting.topSite.enable ? 1 : 0))
+const showHistory = computed(() => !setting.topSite.enable || setting.popup.current === 1)
 </script>
 
-<style lang="less">
-@title-h: 38px;
-
-#popup-layout {
-  width: 300px;
+<style>
+.popup-layout {
+  width: 320px;
   height: 500px;
-  max-height: 500px;
+  background: var(--surface-color);
+}
 
-  .title {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
+.popup-header {
+  height: 54px;
+  padding: 0 14px 0 18px;
+  border-bottom: 1px solid var(--border-color);
+}
 
-    height: @title-h;
-    line-height: @title-h;
-    padding: 0 8px;
-    border-bottom: 1px solid #f0f0f0;
+.popup-tab {
+  position: relative;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted-color);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
 
-    .ant-select-selector {
-      padding: 0 4px;
-    }
+.popup-tab:hover,
+.popup-tab[aria-pressed="true"] {
+  color: var(--title-color);
+}
 
-    span {
-      font-size: 14px;
-      font-weight: bold;
-      margin-bottom: 0;
-    }
-  }
+.popup-tab[aria-pressed="true"] i {
+  color: var(--primary-color);
+}
 
-  .content-warp {
-    overflow-y: auto;
-    overflow-x: hidden;
-    height: calc(100% - @title-h);
-  }
+.popup-tab[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--primary-color);
+}
+
+.popup-empty {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 14px;
+  height: 100%;
+  color: var(--muted-color);
+  font-size: 14px;
+}
+
+.popup-empty span {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  color: var(--primary-color);
+  background: color-mix(in srgb, var(--primary-color) 9%, transparent);
+}
+
+.popup-empty i {
+  width: 28px;
+  height: 28px;
 }
 </style>

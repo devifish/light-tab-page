@@ -1,53 +1,45 @@
 import { defineConfig } from "vite"
-import { resolve, extname } from "path"
+import { resolve } from "node:path"
 import vue from "@vitejs/plugin-vue"
-import { viteBuildManifest } from "./script/build-manifest"
-import ViteComponents from "unplugin-vue-components/vite"
-import { AntDesignVueResolver } from "unplugin-vue-components/resolvers"
+import { viteBuildManifest } from "./script/build-manifest.ts"
+import UnoCSS from "unocss/vite"
 import VueI18nPlugin from "@intlify/unplugin-vue-i18n/vite"
-import manifest from "./manifest.config"
+import manifest from "./manifest.config.ts"
 
 export default defineConfig(({ mode }) => {
   const isDevMode = mode === "development"
 
   return {
     envPrefix: ["APP_", "npm_package_name", "npm_package_version"],
+    define: {
+      __VUE_OPTIONS_API__: false
+    },
     resolve: {
       alias: {
-        "@": resolve(__dirname, "src")
+        "@": resolve(import.meta.dirname, "src")
       }
     },
     build: {
       minify: !isDevMode,
       sourcemap: isDevMode,
-      chunkSizeWarningLimit: 1024,
-      rollupOptions: {
+      rolldownOptions: {
         output: {
-          manualChunks: {
-            "ant-design": ["ant-design-vue", "@ant-design/icons-vue"]
-          },
           chunkFileNames: "js/[name]-[hash].js",
           entryFileNames: "js/[name]-[hash].js",
           assetFileNames: info =>
-            extname(info.name!) === ".css"
+            info.names.some(name => name.endsWith(".css"))
               ? "css/[name]-[hash][extname]"
               : "assets/[name]-[hash][extname]"
         }
       }
     },
     plugins: [
+      UnoCSS(),
       vue(),
       VueI18nPlugin({
-        include: resolve(__dirname, "src/locales/**"),
-        compositionOnly: true
-      }),
-      ViteComponents({
-        dts: true,
-        resolvers: [
-          AntDesignVueResolver({
-            importStyle: false
-          })
-        ]
+        include: resolve(import.meta.dirname, "src/locales/**"),
+        module: "petite-vue-i18n",
+        dropMessageCompiler: true
       }),
       viteBuildManifest(manifest)
     ]

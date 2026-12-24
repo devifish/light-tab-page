@@ -1,83 +1,62 @@
 <template>
-  <div class="home-top-site-layout">
-    <ul class="home-top-site-grid">
-      <li
-        v-for="item of topSites"
-        :key="item.url"
-        class="home-top-site-item"
-        @click="openPage(item.url)"
-      >
-        <icon
-          class="home-top-site-icon"
-          :text-icon="item.textIcon"
-          :src="item.icon"
+  <div class="h-full">
+    <ul v-if="store.topSites.length" class="grid grid-cols-3 gap-1 p-2">
+      <li v-for="item of store.topSites" :key="item.url" class="min-w-0">
+        <a
+          class="popup-site flex-center flex-col gap-2"
+          :href="item.url"
           :title="item.title"
-        />
-
-        <div class="icon-title">
-          <span>{{ item.title }}</span>
-        </div>
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <Icon
+            class="popup-site-icon"
+            :text-icon="item.textIcon"
+            :src="item.icon"
+            :title="item.title"
+          />
+          <span class="max-w-full truncate">{{ item.title }}</span>
+        </a>
       </li>
     </ul>
+    <div v-else class="popup-empty">
+      <span><i class="i-ant-design-appstore-outlined" aria-hidden="true"></i></span>
+      {{ t("popup.emptyTopsite") }}
+    </div>
   </div>
 </template>
 
-<script lang="ts" setup>
-import { useTopSiteStore } from "@/store"
-import { OpenPageTarget } from "@/types/search"
-import { storeToRefs } from "pinia"
-import { computed } from "vue"
+<script lang="ts" setup vapor>
+import Icon from "@/components/Icon.vue"
+import { useI18n } from "@/plugins/i18n"
+import useTopSiteStore from "@/store/top-site"
 
-// Vuex
+const { t } = useI18n()
 const store = useTopSiteStore()
-const { topSites } = storeToRefs(store)
-
-const row = computed(() => Math.ceil(topSites.value.length / 3))
-
-function openPage(url: string) {
-  window.open(url, OpenPageTarget.Blank)
-}
 </script>
 
-<style lang="less">
-.home-top-site-layout {
-  padding: 8px;
+<style>
+.popup-site {
+  height: 96px;
+  padding: 0 6px;
+  border-radius: 12px;
+  color: var(--text-color);
+  text-decoration: none;
+  font-size: 12px;
+  transition: background-color 0.15s ease;
+}
 
-  .home-top-site-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    grid-template-rows: repeat(v-bind(row), 92px);
-    gap: 8px;
-  }
+.popup-site:hover,
+.popup-site:focus-visible {
+  background: var(--hover-color);
+}
 
-  .home-top-site-item {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    row-gap: 8px;
-    cursor: pointer;
-
-    &:hover {
-      background-color: #f5f5f5;
-      border-radius: 8px;
-    }
-
-    .home-top-site-icon {
-      height: 32px;
-      width: 32px;
-    }
-
-    .icon-title {
-      display: inline-block;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      max-width: 72px;
-      font-size: 12px;
-      text-align: center;
-      user-select: none;
-    }
-  }
+.popup-site-icon {
+  width: 50px;
+  height: 50px;
+  border-radius: 14px;
+  border: 1px solid var(--border-color);
+  background: var(--surface-color);
+  box-shadow: 0 2px 5px rgb(0 0 0 / 4%);
 }
 </style>

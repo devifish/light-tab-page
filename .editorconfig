@@ -3,7 +3,7 @@ root = true
 [*]
 charset=utf-8
 
-[{*.js,*.ts,*.vue,*.less}]
+[{*.js,*.ts,*.vue,*.css}]
 indent_style = space
 indent_size = 2
 trim_trailing_whitespace = true

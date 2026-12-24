@@ -1,100 +1,106 @@
 <template>
-  <div class="search-setting">
-    <setting-item horizontal>
-      <template #lable>
-        <span>{{ t("search.engine") }}</span>
-        <icon-tooltip class="engine-setting" title="管理搜索引擎" @click="manageVisible = true">
-          <setting-outlined />
-        </icon-tooltip>
-      </template>
-
-      <a-select v-model:value="setting.currentEngine" style="width: 90px">
-        <a-select-option v-for="(value, key) in useSearchEngines" :value="key" :key="key">
-          {{ value.name }}
-        </a-select-option>
-      </a-select>
-    </setting-item>
-
-    <setting-item horizontal>
-      <template #lable>
-        <span>{{ t("search.suggestApi") }}</span>
-        <icon-tooltip
-          v-if="setting.suggestion === SearchSuggestion.none"
-          :title="t('search.suggestApiTip')"
-          type="warn"
-        />
-      </template>
-
-      <a-select
-        v-model:value="setting.suggestion"
-        :disabled="!isExtension"
-        v-permis="Permis.suggestion"
-        style="width: 100px"
+  <SettingItem horizontal>
+    <template #label>
+      <span>{{ t("search.engine") }}</span>
+      <button
+        class="icon-btn engine-setting"
+        :title="t('search.manage')"
+        :aria-label="t('search.manage')"
+        @click="manageVisible = true"
       >
-        <a-select-option :value="SearchSuggestion.none"> 不使用 </a-select-option>
-        <a-select-option :value="SearchSuggestion.baidu"> 百度 API </a-select-option>
-        <a-select-option :value="SearchSuggestion.bing"> Bing API </a-select-option>
-        <a-select-option :value="SearchSuggestion.google"> Google API </a-select-option>
-      </a-select>
-    </setting-item>
+        <i class="i-ant-design-setting-outlined" />
+      </button>
+    </template>
+    <select v-model="setting.currentEngine" class="field" :aria-label="t('search.engine')">
+      <option v-for="item in searchStore.searchEngineOptions" :key="item.value" :value="item.value">
+        {{ item.label }}
+      </option>
+    </select>
+  </SettingItem>
 
-    <setting-item :lable="t('search.searchRound')">
-      <a-slider v-model:value="setting.searchInputRadius" :max="22" :tip-formatter="toPixel" />
-    </setting-item>
+  <SettingItem horizontal>
+    <template #label>
+      <span>{{ t("search.suggestApi") }}</span>
+      <IconTooltip
+        v-if="setting.suggestion === SearchSuggestion.none"
+        :title="t('search.suggestApiTip')"
+        type="warn"
+      />
+    </template>
+    <select
+      class="field"
+      :aria-label="t('search.suggestApi')"
+      :value="setting.suggestion"
+      :disabled="!isExtension"
+      @change="changeSuggestion"
+    >
+      <option :value="SearchSuggestion.none">{{ t("search.suggestNone") }}</option>
+      <option :value="SearchSuggestion.baidu">{{ t("search.baidu") }} API</option>
+      <option :value="SearchSuggestion.bing">Bing API</option>
+      <option :value="SearchSuggestion.google">Google API</option>
+    </select>
+  </SettingItem>
 
-    <setting-item :lable="t('search.newTabOpen')" horizontal>
-      <a-switch v-model:checked="isOpenPageByBlank" />
-    </setting-item>
+  <SettingRange
+    v-model="setting.searchInputRadius"
+    :label="t('search.searchRound')"
+    :max="26"
+    unit="px"
+  />
+  <SettingSwitch
+    :model-value="setting.openPageTarget === OpenPageTarget.Blank"
+    :label="t('search.newTabOpen')"
+    @update:model-value="setting.openPageTarget = $event ? OpenPageTarget.Blank : OpenPageTarget.Self"
+  />
+  <SettingSwitch v-model="setting.showEngineIcon" :label="t('search.showEngineIcon')" />
+  <SettingSwitch v-model="setting.showEngineSelect" :label="t('search.showEngineSelet')" />
 
-    <setting-item :lable="t('search.showEngineIcon')" horizontal>
-      <a-switch v-model:checked="setting.showEngineIcon" />
-    </setting-item>
-
-    <setting-item :lable="t('search.showEngineSelet')" horizontal>
-      <a-switch v-model:checked="setting.showEngineSelect" />
-    </setting-item>
-  </div>
-
-  <a-drawer v-model:visible="manageVisible" title="管理搜索引擎" :width="400" destroy-on-close>
-    <search-manage />
-  </a-drawer>
+  <SearchManage v-model:show="manageVisible" />
 </template>
 
-<script lang="ts" setup>
-import { ref, computed } from "vue"
-import { SettingOutlined } from "@ant-design/icons-vue"
-import { OpenPageTarget, SearchSuggestion } from "@/types/search"
-import SearchManage from "./SearchManage.vue"
-import { Permis, isExtension } from "@/plugins/extension"
-import { toPixel } from "@/utils/format"
-import { useSettingStore, useSearchStore } from "@/store"
-import { useI18n } from "vue-i18n"
-import IconTooltip from "@/components/IconTooltip.vue"
+<script lang="ts" setup vapor>
+import { ref } from "vue"
 import { storeToRefs } from "pinia"
+import { OpenPageTarget, SearchSuggestion } from "@/types/search"
+import { Permis, isExtension, requestPermissions } from "@/plugins/extension"
+import { useSettingStore, useSearchStore } from "@/store"
+import { useI18n } from "@/plugins/i18n"
+import IconTooltip from "@/components/IconTooltip.vue"
+import SettingItem from "@/components/SettingItem.vue"
+import SettingRange from "@/components/SettingRange.vue"
+import SettingSwitch from "@/components/SettingSwitch.vue"
+import SearchManage from "./SearchManage.vue"
 
 const { t } = useI18n()
 const settingStore = useSettingStore()
 const searchStore = useSearchStore()
 const { search: setting } = storeToRefs(settingStore)
-const { useSearchEngines } = storeToRefs(searchStore)
-
-// Ref
 const manageVisible = ref(false)
-const isOpenPageByBlank = computed({
-  get: () => settingStore.search.openPageTarget === OpenPageTarget.Blank,
-  set: isOpenPageByBlank => {
-    const openPageTarget = isOpenPageByBlank ? OpenPageTarget.Blank : OpenPageTarget.Self
-    setting.value.openPageTarget = openPageTarget
+
+/**
+ * 启用建议前先申请权限，用户拒绝时恢复原选项
+ */
+async function changeSuggestion(event: Event) {
+  const select = event.target as HTMLSelectElement
+  const suggestion = Number(select.value)
+  if (suggestion !== SearchSuggestion.none) {
+    const granted = await requestPermissions(Permis.suggestion)
+    if (!granted) {
+      select.value = String(setting.value.suggestion)
+      return
+    }
   }
-})
+
+  setting.value.suggestion = suggestion
+}
 </script>
 
-<style lang="less">
-.search-setting {
-  .engine-setting {
-    color: var(--primary-color);
-    margin-left: 4px;
-    font-size: 12px;
-  }
+<style>
+.setting-item .engine-setting {
+  margin-left: 4px;
+  width: 26px;
+  height: 26px;
+  vertical-align: middle;
+  color: var(--primary-color);
 }
 </style>

@@ -1,48 +1,60 @@
 <template>
-  <div class="search-history-layout">
-    <ul class="history-list">
+  <div class="h-full">
+    <ul v-if="store.history.length" class="p-2">
       <li
-        class="history-list-item"
-        v-for="(item, index) of searchHistory"
+        v-for="(item, index) of store.history"
         :key="item.timestamp"
-        @mouseover="current = index"
-        @mouseleave="current = null"
-        @click="openSearchPage(item)"
+        class="history-line flex items-center"
       >
-        <span class="search-text">
-          <img :src="searchEngines[item.engineId]?.icon" :key="item.engineId" />
-          {{ item.searchText }}
-        </span>
-
-        <a-button
-          v-if="current === index"
-          type="text"
-          size="small"
-          @click.stop="deleteHistory(index)"
+        <button
+          class="history-search flex items-center min-w-0 flex-1 gap-2.5"
+          :disabled="!store.searchEngines[item.engineId]"
+          :title="item.searchText"
+          @click="openSearchPage(item)"
         >
-          <close-outlined />
-        </a-button>
-        <span v-else class="time-text">
-          {{ dayjs(item.timestamp).fromNow() }}
-        </span>
+          <span class="history-logo grid place-items-center shrink-0">
+            <img
+              v-if="store.searchEngines[item.engineId]?.icon"
+              :src="store.searchEngines[item.engineId].icon"
+              class="h-18px w-18px object-contain"
+              alt=""
+            />
+            <i v-else class="i-ant-design-search-outlined" aria-hidden="true"></i>
+          </span>
+          <span class="truncate">{{ item.searchText }}</span>
+          <span class="history-time shrink-0 ml-auto">{{ dayjs(item.timestamp).fromNow() }}</span>
+        </button>
+
+        <button
+          class="history-delete icon-btn"
+          :title="t('common.delete')"
+          :aria-label="t('search.delete', [item.searchText])"
+          @click="store.deleteHistory(index)"
+        >
+          <i class="i-ant-design-close-outlined" aria-hidden="true"></i>
+        </button>
       </li>
     </ul>
+    <div v-else class="popup-empty">
+      <span><i class="i-ant-design-history-outlined" aria-hidden="true"></i></span>
+      {{ t("popup.emptyHistory") }}
+    </div>
   </div>
 </template>
 
-<script lang="ts" setup>
-import { onBeforeMount, ref } from "vue"
-import { CloseOutlined } from "@ant-design/icons-vue"
-import { HistoryItem, OpenPageTarget } from "@/types/search"
+<script lang="ts" setup vapor>
+import { OpenPageTarget, type HistoryItem } from "@/types/search"
 import dayjs from "@/plugins/dayjs"
+import { useI18n } from "@/plugins/i18n"
 import { useSearchStore } from "@/store"
-import { storeToRefs } from "pinia"
 
-// Vuex
+const { t } = useI18n()
 const store = useSearchStore()
-const { history: searchHistory, searchEngines } = storeToRefs(store)
+store.loadHistory()
 
-const current = ref<number | null>(null)
+/**
+ * 使用历史记录对应的搜索引擎重新搜索
+ */
 function openSearchPage(history: HistoryItem) {
   store.openSearchPage({
     engine: history.engineId,
@@ -50,63 +62,68 @@ function openSearchPage(history: HistoryItem) {
     target: OpenPageTarget.Blank
   })
 }
-
-function deleteHistory(index: number) {
-  store.deleteHistory(index)
-}
-
-function loadHistory() {
-  store.loadHistory()
-}
-
-onBeforeMount(loadHistory)
 </script>
 
-<style lang="less">
-.search-history-layout {
-  .ant-divider {
-    margin: 2px 0;
-  }
+<style>
+.history-line {
+  position: relative;
+  border-radius: 10px;
+  transition: background-color 0.15s ease;
+}
 
-  .history-list {
-    padding: 0 4px;
-    list-style: none;
-  }
+.history-line:hover,
+.history-line:focus-within {
+  background: var(--hover-color);
+}
 
-  .history-list-item {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
+.history-search {
+  height: 46px;
+  padding: 0 10px;
+  border: 0;
+  background: none;
+  color: var(--text-color);
+  font-size: 14px;
+  cursor: pointer;
+}
 
-    height: 32px;
-    line-height: 32px;
-    padding: 0 8px;
+.history-search:disabled {
+  color: var(--muted-color);
+  cursor: default;
+}
 
-    &:hover {
-      background-color: #eee;
-      border-radius: 4px;
-      cursor: pointer;
-    }
+.history-logo {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  background: #fff;
+  color: #777;
+}
 
-    .search-text {
-      display: inline-block;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      max-width: 220px;
+.history-time {
+  color: var(--muted-color);
+  font-size: 12px;
+}
 
-      img {
-        height: 16px;
-        width: 16px;
-        object-fit: contain;
-        margin-right: 8px;
-      }
-    }
+.history-line .history-delete {
+  position: absolute;
+  right: 5px;
+  opacity: 0;
+  pointer-events: none;
+}
 
-    .time-text {
-      font-size: 12px;
-      color: #888;
-    }
-  }
+.history-line:hover .history-time,
+.history-line:focus-within .history-time {
+  visibility: hidden;
+}
+
+.history-line:hover .history-delete,
+.history-line:focus-within .history-delete {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.history-line .history-delete:hover {
+  color: var(--danger-color);
 }
 </style>

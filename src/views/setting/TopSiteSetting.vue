@@ -1,92 +1,90 @@
 <template>
-  <div class="top-site-setting">
-    <setting-item horizontal>
-      <template #lable>
-        {{ t("topsite.topSiteData") }}
-        <span style="font-size: 10px; color: #a0a0a0">
-          ({{ t("topsite.topSiteDataTip", [lastUpdateTime]) }})
-        </span>
-      </template>
+  <SettingItem horizontal>
+    <template #label>
+      {{ t("topsite.topSiteData") }}
+      <span v-if="topSiteStore.lastUpdateTime" class="block text-12px text-muted">
+        {{ t("topsite.topSiteDataTip", [lastUpdateTime]) }}
+      </span>
+    </template>
 
-      <a-button :loading="state.syncing" @click="syncBrowserTopSites">
-        {{ t("topsite.sync") }}
-      </a-button>
-    </setting-item>
+    <button class="btn shrink-0" :disabled="syncing" @click="syncBrowserTopSites">
+      <i v-if="syncing" class="i-ant-design-loading-outlined animate-spin" />
+      {{ t("topsite.sync") }}
+    </button>
+  </SettingItem>
 
-    <setting-item :lable="t('topsite.iconSize')" horizontal>
-      <a-slider
-        class="horizontal-item"
-        v-model:value="topSite.iconSize"
-        :min="16"
-        :max="topSite.boardSize"
-        :step="8"
-        :tipFormatter="toPixel"
-      />
-    </setting-item>
+  <SettingRange
+    v-model="topSite.iconSize"
+    :label="t('topsite.iconSize')"
+    :min="16"
+    :max="topSite.boardSize"
+    :step="8"
+    unit="px"
+    horizontal
+  />
 
-    <setting-item :lable="t('topsite.boardSize')" horizontal>
-      <a-slider
-        class="horizontal-item"
-        v-model:value="topSite.boardSize"
-        :min="16"
-        :max="96"
-        :step="8"
-        :tipFormatter="toPixel"
-      />
-    </setting-item>
-    <setting-item :lable="t('topsite.boardOpacity')" horizontal>
-      <a-slider
-        class="horizontal-item"
-        v-model:value="topSite.boardOpacity"
-        :step="0.01"
-        :max="1"
-        :tipFormatter="toPercent"
-      />
-    </setting-item>
-    <setting-item :lable="t('topsite.boardRound')" horizontal>
-      <a-slider
-        class="horizontal-item"
-        v-model:value="topSite.boardRadius"
-        :max="(topSite.boardSize ?? 0) / 2"
-        :tipFormatter="toPixel"
-      />
-    </setting-item>
-  </div>
+  <SettingRange
+    v-model="topSite.boardSize"
+    :label="t('topsite.boardSize')"
+    :min="16"
+    :max="96"
+    :step="8"
+    unit="px"
+    horizontal
+  />
+
+  <SettingRange
+    v-model="topSite.boardOpacity"
+    :label="t('topsite.boardOpacity')"
+    :max="1"
+    :step="0.01"
+    unit="%"
+    horizontal
+  />
+
+  <SettingRange
+    v-model="topSite.boardRadius"
+    :label="t('topsite.boardRound')"
+    :max="topSite.boardSize / 2"
+    unit="px"
+    horizontal
+  />
 </template>
 
-<script lang="ts" setup>
-import { toPixel, toPercent } from "@/utils/format"
-import { useSettingStore, useTopSiteStore } from "@/store"
-import { computed, reactive } from "vue"
+<script lang="ts" setup vapor>
+import { useSettingStore } from "@/store"
+import useTopSiteStore from "@/store/top-site"
+import { computed, ref } from "vue"
+import { Permis, requestPermissions } from "@/plugins/extension"
 import { sleep } from "@/utils/async"
 import dayjs from "@/plugins/dayjs"
-import { useI18n } from "vue-i18n"
+import { useI18n } from "@/plugins/i18n"
 import { storeToRefs } from "pinia"
+import SettingItem from "@/components/SettingItem.vue"
+import SettingRange from "@/components/SettingRange.vue"
 
 const { t } = useI18n()
 const settingStore = useSettingStore()
 const topSiteStore = useTopSiteStore()
 const { topSite } = storeToRefs(settingStore)
 
-const state = reactive({ syncing: false })
+const syncing = ref(false)
 const lastUpdateTime = computed(() => dayjs(topSiteStore.lastUpdateTime).fromNow())
 
 /**
  * 同步浏览器最近浏览
  */
 async function syncBrowserTopSites() {
-  state.syncing = true
-  await sleep(1000) // 提升loading体验
+  syncing.value = true
+  try {
+    // 手动同步时允许重新授权，申请权限前不能等待
+    const granted = await requestPermissions(Permis.topSite)
+    if (!granted) return
 
-  await topSiteStore.syncBrowserTopSites()
-  state.syncing = false
-}
-</script>
-
-<style lang="less">
-.top-site-setting {
-  .horizontal-item {
-    width: 210px;
+    await sleep(1000)
+    await topSiteStore.syncBrowserTopSites()
+  } finally {
+    syncing.value = false
   }
 }
-</style>
+</script>

@@ -1,23 +1,40 @@
 <template>
-  <div class="setting-layout">
-    <template v-for="(item, index) of settingList" :key="item.key">
-      <section class="setting-menu">
-        <h3>
-          <component v-if="item.icon" :is="item.icon" />
-          {{ item.title }}
-        </h3>
-
-        <!-- content -->
-        <component :is="item.component" />
-      </section>
-      <a-divider v-if="index < settingList.length - 1" />
-    </template>
-  </div>
+  <Modal v-model:show="show" drawer :title="t('common.settings')" :width="440">
+    <div class="setting-layout">
+      <SettingSection :title="t('theme.setting')" icon="i-ant-design-bg-colors-outlined">
+        <ThemeSetting />
+      </SettingSection>
+      <SettingSection :title="t('search.setting')" icon="i-ant-design-search-outlined">
+        <SearchSetting />
+      </SettingSection>
+      <SettingSection :title="t('background.setting')" icon="i-ant-design-picture-outlined">
+        <BackgroundSetting />
+      </SettingSection>
+      <SettingSection :title="t('layout.setting')" icon="i-ant-design-insert-row-above-outlined">
+        <LayoutSetting />
+      </SettingSection>
+      <SettingSection
+        v-if="store.topSite.enable"
+        :title="t('topsite.setting')"
+        icon="i-ant-design-appstore-outlined"
+      >
+        <TopSiteSetting />
+      </SettingSection>
+      <SettingSection :title="t('other.setting')" icon="i-ant-design-control-outlined">
+        <OtherSetting />
+      </SettingSection>
+      <SettingSection :title="t('about.text')" icon="i-ant-design-info-circle-outlined">
+        <About />
+      </SettingSection>
+    </div>
+  </Modal>
 </template>
 
-<script lang="ts" setup>
-import { computed } from "vue"
+<script lang="ts" setup vapor>
 import { useSettingStore } from "@/store"
+import { useI18n } from "@/plugins/i18n"
+import Modal from "@/components/Modal.vue"
+import SettingSection from "@/components/SettingSection.vue"
 import ThemeSetting from "./ThemeSetting.vue"
 import SearchSetting from "./SearchSetting.vue"
 import BackgroundSetting from "./BackgroundSetting.vue"
@@ -25,79 +42,17 @@ import TopSiteSetting from "./TopSiteSetting.vue"
 import LayoutSetting from "./LayoutSetting.vue"
 import OtherSetting from "./OtherSetting.vue"
 import About from "./About.vue"
-import type { DefineComponent, FunctionalComponent, Ref } from "vue"
-import { useI18n } from "vue-i18n"
-import {
-  BgColorsOutlined,
-  SearchOutlined,
-  PictureOutlined,
-  InsertRowAboveOutlined,
-  AppstoreOutlined,
-  ControlOutlined
-} from "@ant-design/icons-vue"
 
-interface SettingItem {
-  key: string
-  title: string | Ref<string>
-  icon?: FunctionalComponent
-  component: DefineComponent<{}, {}, any>
-  skip?: boolean | Ref<boolean>
-}
-
+const show = defineModel<boolean>("show", { required: true })
 const { t } = useI18n()
 const store = useSettingStore()
-const settingList = computed<Array<SettingItem>>(() =>
-  [
-    {
-      key: "ThemeSetting",
-      title: t("theme.setting"),
-      icon: BgColorsOutlined,
-      component: ThemeSetting
-    },
-    {
-      key: "SearchSetting",
-      title: t("search.setting"),
-      icon: SearchOutlined,
-      component: SearchSetting
-    },
-    {
-      key: "BackgroundSetting",
-      title: t("background.setting"),
-      icon: PictureOutlined,
-      component: BackgroundSetting
-    },
-    {
-      key: "LayoutSetting",
-      title: t("layout.setting"),
-      icon: InsertRowAboveOutlined,
-      component: LayoutSetting
-    },
-    {
-      key: "TopSiteSetting",
-      title: t("topsite.setting"),
-      icon: AppstoreOutlined,
-      component: TopSiteSetting,
-      skip: !store.topSite.enable
-    },
-    {
-      key: "OtherSetting",
-      title: t("other.setting"),
-      icon: ControlOutlined,
-      component: OtherSetting
-    },
-    {
-      key: "About",
-      title: t("about.text"),
-      component: About
-    }
-  ].filter(item => !item.skip)
-)
 </script>
 
-<style lang="less">
+<style>
 .setting-layout {
-  .setting-menu > h3 {
-    margin-bottom: 12px;
-  }
+  display: grid;
+  gap: 14px;
+  --setting-accent: color-mix(in srgb, var(--primary-color) 70%, var(--title-color));
+  --setting-tint: color-mix(in srgb, var(--primary-color) 10%, transparent);
 }
 </style>

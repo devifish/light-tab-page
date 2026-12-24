@@ -1,49 +1,24 @@
 <template>
-  <span :class="['icon-tooltip', props.type]">
-    <a-tooltip :title="props.title">
-      <slot>
-        <info-circle-outlined v-if="props.type === 'info'" />
-        <exclamation-circle-outlined v-else-if="props.type === 'warn'" />
-        <check-circle-outlined v-else-if="props.type === 'success'" />
-        <close-circle-outlined v-else-if="props.type === 'error'" />
-      </slot>
-    </a-tooltip>
+  <span
+    class="ml-4px inline-flex align-middle"
+    role="img"
+    :aria-label="props.title"
+    :title="props.title"
+  >
+    <slot>
+      <i v-if="props.type === 'warn'" class="i-ant-design-exclamation-circle-outlined text-#faad14" />
+      <i v-else-if="props.type === 'success'" class="i-ant-design-check-circle-outlined text-#52c41a" />
+      <i v-else-if="props.type === 'error'" class="i-ant-design-close-circle-outlined text-#ff4d4f" />
+      <i v-else class="i-ant-design-info-circle-outlined text-#1677ff" />
+    </slot>
   </span>
 </template>
 
-<script lang="ts" setup>
-import {
-  InfoCircleOutlined,
-  ExclamationCircleOutlined,
-  CloseCircleOutlined,
-  CheckCircleOutlined
-} from "@ant-design/icons-vue"
-
+<script lang="ts" setup vapor>
 interface IconTooltipProps {
   title: string
   type?: "error" | "info" | "warn" | "success"
 }
 
-const props = withDefaults(defineProps<IconTooltipProps>(), {
-  type: "info"
-})
+const props = defineProps<IconTooltipProps>()
 </script>
-
-<style lang="less">
-.icon-tooltip {
-  margin-left: 4px;
-
-  &.success {
-    color: #52c41a;
-  }
-  &.info {
-    color: #1677ff;
-  }
-  &.warn {
-    color: #faad14;
-  }
-  &.error {
-    color: #ff4d4f;
-  }
-}
-</style>
